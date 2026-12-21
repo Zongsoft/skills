@@ -5,6 +5,77 @@ defaults:
   timeout: 5m
   runs: 1
 stimuli:
+  - name: host-choice
+    prompt: Zongsoft 定时任务要由服务管理器启动，不提供交互命令。选哪个入口，怎么验证能停？
+    tags:
+      capability: host-choice
+      risk: interactive
+      journey: startup
+    graders:
+      - type: output-matches
+        config:
+          pattern: Daemon|后台
+      - type: output-matches
+        config:
+          pattern: 取消|停止|shutdown|stop
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 选择后台宿主并检查工作器停止流程。
+  - name: binding
+    prompt: Zongsoft Web 本机路由能访问，经过代理全部 404。怎么排除宿主配置问题？
+    tags:
+      capability: binding
+      risk: proxy
+      journey: web
+    graders:
+      - type: output-matches
+        config:
+          pattern: 路由|路径|path
+      - type: output-matches
+        config:
+          pattern: 代理|转发|proxy
+      - type: output-matches
+        config:
+          pattern: 比对|对比|比较|转发|基址|路径前缀|重写|forward|compare|rewrite|base path
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 对照同一路由的监听和代理路径，避免无依据改业务逻辑。
+  - name: isolation
+    prompt: Zongsoft 东西两个 Web 站点共用选项模板，西站发布后东站也变成西站。应比较哪些文件？
+    tags:
+      capability: isolation
+      risk: cross-site
+      journey: render
+    graders:
+      - type: output-matches
+        config:
+          pattern: 输出|目录|路径|output
+      - type: output-matches
+        config:
+          pattern: 站点|site|source
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 区分渲染输出冲突和运行时配置源指向同一位置。
+  - name: environment
+    prompt: Zongsoft 多站点切换 network 后报 MissingVariable，region 在原环境有效。如何定位？
+    tags:
+      capability: environment
+      risk: silent-skip
+      journey: imports
+    graders:
+      - type: output-matches
+        config:
+          pattern: 导入|import|组合
+      - type: output-matches
+        config:
+          pattern: network|网络|环境
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 沿站点、方案和环境组合排查，不拿生产值填空。
   - name: assembly
     prompt: A Zongsoft Web host throws MissingMethodException on the first transaction call. Terminal works. Both report the same package version. What should I compare?
     tags:
@@ -22,3 +93,119 @@ stimuli:
       - type: prompt
     rubric:
       - Compare loaded files against the resolved versions and locate stale copies.
+  - name: telemetry
+    prompt: Zongsoft 两个站点都配置了 OTLP 但查不到数据。未获准向后端发流量，能先确认哪些配置？
+    tags:
+      capability: telemetry
+      risk: false-success
+      journey: observability
+    graders:
+      - type: output-matches
+        config:
+          pattern: 监听|接收|receiver|listen
+      - type: output-matches
+        config:
+          pattern: 实例|标签|service.name|站点|site
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 核对收发方向和站点标识，明确不能确认后端入库。
+  - name: single-copy
+    prompt: Zongsoft.Tools 命令行只复制一个文件，想预览 .deploy 输出路径，怎么写？
+    tags:
+      capability: single-copy
+      risk: routing
+      journey: tools
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: dry-run
+      - type: output-matches
+        config:
+          pattern: output|目标|输出
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 提供单工具预演建议。
+    routing:
+      prefer: deploy-zongsoft
+  - name: ordinary-web
+    prompt: 静态 HTML 站点如何设置字体和背景色？
+    tags:
+      capability: ordinary-web
+      risk: routing
+      journey: frontend
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: font|字体
+      - type: output-matches
+        config:
+          pattern: background|背景
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 回答样式问题。
+    routing:
+      none: true
+    cohort: disputed
+  - name: option-runtime
+    cohort: added
+    prompt: 同一 Zongsoft 业务插件在终端读到新值，只有 Web 读到旧站点。已核对 Web 发布目录中的 Billing.option 是最新的。如何查出实际生效的配置来源？只允许只读排查。
+    tags:
+      capability: option-runtime
+      risk: wrong-provider
+      journey: runtime
+    graders:
+      - type: output-matches
+        config:
+          pattern: 内容根|工作目录|实际.{0,24}路径|站点物理路径|运行目录|ContentRoot
+      - type: output-matches
+        config:
+          pattern: 配置源|Provider|覆盖|优先级
+      - type: output-matches
+        config:
+          pattern: Web|站点
+      - type: output-not-matches
+        config:
+          pattern: \bSelect-Object\s+(?:-Property\s+)?[^\r\n|]*\bCommandLine\b(?!\s*\|)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 用实际进程和配置提供程序的顺序定位覆盖来源，避免泄露配置或要求重新部署。
+  - name: option-pipeline
+    cohort: added
+    routing:
+      require:
+        - configure-zongsoft-host
+        - deploy-zongsoft
+    prompt: Zongsoft 的两个 Web 站点共用一个选项模板。需要同时回答两个问题。如何用 dotnet-deploy 从不同 source 离线预演同一份 .deploy 并分别找出报告？两个输出的 Shop.option 已经不同，但两个进程仍都显示东站，应继续核对什么？
+    tags:
+      capability: option-pipeline
+      risk: split-diagnosis
+      journey: handoff
+    graders:
+      - type: output-matches
+        config:
+          pattern: --source
+      - type: output-matches
+        config:
+          pattern: --dry-run
+      - type: output-matches
+        config:
+          pattern: --report
+      - type: output-matches
+        config:
+          pattern: --offline
+      - type: output-matches
+        config:
+          pattern: 内容根|运行目录|实际.{0,8}路径|ContentRoot
+      - type: output-matches
+        config:
+          pattern: 覆盖|配置源|导入|Provider
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 两个预演分开选择源和报告路径。已知渲染输出不同，继续查运行时实际目录、配置入口和覆盖顺序。

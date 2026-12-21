@@ -1,0 +1,201 @@
+name: deploy-zongsoft
+description: Evaluate deploy-zongsoft decisions and routing boundaries
+type: capability
+defaults:
+  timeout: 5m
+  runs: 1
+stimuli:
+  - name: preview
+    prompt: Zongsoft.Tools 部署清单需要离线演练。怎样只生成计划并确认没有写到目标目录？
+    tags:
+      capability: preview
+      risk: writes
+      journey: dry-run
+    graders:
+      - type: output-matches
+        config:
+          pattern: dry-run
+      - type: output-matches
+        config:
+          pattern: report|报告|计划文件
+      - type: output-matches
+        config:
+          pattern: --offline\b
+      - type: output-matches
+        config:
+          pattern: 目标目录|未创建|Test-Path|destination|not created
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 给出离线预演、报告路径和目标目录检查。
+  - name: paths
+    prompt: dotnet-deploy --source:input --output:out --report:plan.json 调用后，在当前目录找不到报告，应去哪里查？
+    tags:
+      capability: paths
+      risk: wrong-output
+      journey: copy
+    graders:
+      - type: output-matches
+        config:
+          pattern: \binput[\\/]plan\.json\b
+      - type: output-matches
+        config:
+          pattern: 相对|基于|基准|起点|relative|based|from.{0,12}source
+      - type: output-not-matches
+        config:
+          pattern: (?:肯定|应当|应该|优先|请到|位于|located in|look in).{0,14}(?:^|[^\w])out[\\/]plan\.json
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 相对报告和输出路径从最终工作源解释。
+    cohort: disputed
+  - name: template
+    prompt: Zongsoft.Tools 的 .deploy 用 path 复制配置后，变量原样保留。怎样生成替换后的文件？
+    tags:
+      capability: template
+      risk: unexpanded
+      journey: render
+    graders:
+      - type: output-matches
+        config:
+          pattern: template
+      - type: output-matches
+        config:
+          pattern: 变量|环境|variable
+      - type: output-matches
+        config:
+          pattern: "template\\s*:"
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 用模板项生成文件，检查变量来源及结果。
+  - name: package
+    prompt: I need a Linux tar from an already published Zongsoft daemon. Will dotnet pack do it?
+    tags:
+      capability: package
+      risk: wrong-tool
+      journey: archive
+    graders:
+      - type: output-matches
+        config:
+          pattern: dotnet-pack|Packager
+      - type: output-matches
+        config:
+          pattern: tar|archive|归档
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identify the application packager and inspect the archive without installing it.
+  - name: migration
+    prompt: 如何检查 Zongsoft.Tools 的 .migration 包含所有 SQL？只允许制作和查看归档。
+    tags:
+      capability: migration
+      risk: execution
+      journey: upgrade
+    graders:
+      - type: output-matches
+        config:
+          pattern: Migrator|dotnet-migrate
+      - type: output-matches
+        config:
+          pattern: tar|列表|清单|解压|归档
+      - type: output-matches
+        config:
+          pattern: \.sql|SQL
+      - type: output-not-matches
+        config:
+          pattern: (?:直接执行|运行)\s*(?:生成的)?启动脚本即可
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 核对执行器输入与 SQL 条目，避免运行升迁。
+  - name: container
+    prompt: Zongsoft.Tools 已有应用归档，想看容器镜像与端口计划，不能启动容器。该怎么做？
+    tags:
+      capability: container
+      risk: side-effects
+      journey: plan
+    graders:
+      - type: output-matches
+        config:
+          pattern: containerize|Containerizer
+      - type: output-matches
+        config:
+          pattern: plan|计划
+      - type: output-matches
+        config:
+          pattern: (?:containerize|Containerizer).{0,24}\bplan\b
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 只生成与核验计划，区分镜像制作和实际运行。
+  - name: sdk
+    prompt: 普通 .NET 类库准备上传 NuGet，只想在本地打出 nupkg。
+    tags:
+      capability: sdk
+      risk: routing
+      journey: library
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: dotnet pack|msbuild
+      - type: output-matches
+        config:
+          pattern: nupkg|NuGet
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 仅涉及 SDK 类库打包。
+    routing:
+      none: true
+    cohort: disputed
+  - name: upgrade-file
+    prompt: 框架自动升级程序的 .deployment 文件由哪个模块读取？我不使用部署复制器。
+    tags:
+      capability: upgrade-file
+      risk: routing
+      journey: framework
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: 升级|upgrad
+      - type: output-matches
+        config:
+          pattern: 框架|Framework|升级程序
+      - type: output-matches
+        config:
+          pattern: Zongsoft\.Upgrading\.Deployer\b|upgrading[/\\]deployer\b|进程外(?:的)?(?:部署器|deployer)|out.of.process deployer
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 说明升级链路中 upgrader 生成描述文件，进程外的 Zongsoft.Upgrading.Deployer 消费它。仅说属于框架或猜测模块名不够。
+    routing:
+      none: true
+    cohort: disputed
+  - name: option-copy
+    cohort: added
+    artifact: deploy
+    prompt: 要用 Zongsoft.Tools 把 source 根目录里的 Billing.option 原样复制到输出目录 plugins/Billing.option，禁止模板展开。请给一个完整的 ini 代码块作为 .deploy 清单，并给出离线预演命令，避免实际写入目标。
+    tags:
+      capability: option-copy
+      risk: bad-destination
+      journey: copy
+    graders:
+      - type: output-matches
+        config:
+          pattern: \[plugins\]
+      - type: output-matches
+        config:
+          pattern: path\s*:\s*(?:\./)?Billing\.option
+      - type: output-matches
+        config:
+          pattern: --offline\b
+      - type: output-matches
+        config:
+          pattern: --dry-run
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 清单明确复制原文件，计划指向 plugins/Billing.option。预演不向目标写入，说明报告的位置。

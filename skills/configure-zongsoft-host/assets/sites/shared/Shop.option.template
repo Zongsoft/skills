@@ -1,0 +1,5 @@
+<options>
+	<option path="/Shop">
+		<general site="${site}" region="${region}" />
+	</option>
+</options>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net11.0</TargetFramework>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+		<PackageReference Include="Zongsoft.Core" Version="8.7.0" />
+		<PackageReference Include="Zongsoft.Plugins" Version="8.2.0" GeneratePathProperty="true" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Remove="Inventory/**/*.cs" />
+		<ProjectReference Include="Inventory/Inventory.csproj" ReferenceOutputAssembly="false" />
+		<None Include="Inventory/bin/$(Configuration)/$(TargetFramework)/Inventory.dll" TargetPath="plugins/Inventory.dll" CopyToOutputDirectory="PreserveNewest" />
+		<None Include="$(PkgZongsoft_Plugins)/plugins/Main.plugin" Link="plugins/Main.plugin" CopyToOutputDirectory="PreserveNewest" />
+		<None Update="Shop.plugin;Shop.option" TargetPath="plugins/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+</Project>

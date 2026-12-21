@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net11.0</TargetFramework>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Zongsoft.Core" Version="8.7.0" />
+		<PackageReference Include="Zongsoft.Data" Version="8.2.0" />
+	</ItemGroup>
+</Project>

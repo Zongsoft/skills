@@ -1,0 +1,45 @@
+{
+  "marketplace": "zongsoft-agent-skills",
+  "frameworkCommit": "a6432f2d69ac3d80f625eaf0405b19eaa07e1cfa",
+  "notices": {
+    "framework": "Copyright (c) 2010-2026 Zongsoft <http://zongsoft.com>",
+    "tools": "Copyright (c) 2015-2026 Zongsoft <http://zongsoft.com>",
+    "guidelines": "Copyright (c) 2017 Zongsoft <http://zongsoft.com>"
+  },
+  "plugins": [
+    {
+      "name": "zongsoft",
+      "notice": "framework",
+      "schema": {
+        "path": "Zongsoft.Plugins/Zongsoft.Plugins.xsd",
+        "sha256": "579ae12c42053d1a9d2ccc215bed32a025a3ea6a9b05cf1166e60c9f7b827c13"
+      },
+      "shared": {
+        "scripts/Validate.cs": "shared/Validate.cs"
+      }
+    },
+    {
+      "name": "zongsoft-data",
+      "notice": "framework",
+      "schema": {
+        "path": "Zongsoft.Data/Zongsoft.Data.xsd",
+        "sha256": "eb2a6f1cd958398e511c65c48a72a2903fba04a4b1b00c6a130ef10f28429d2b"
+      },
+      "shared": {
+        "scripts/Validate.cs": "shared/Validate.cs"
+      }
+    },
+    {
+      "name": "zongsoft-hosting",
+      "notice": "tools"
+    },
+    {
+      "name": "zongsoft-tools",
+      "notice": "tools"
+    },
+    {
+      "name": "zongsoft-guidelines",
+      "notice": "guidelines"
+    }
+  ]
+}

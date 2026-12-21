@@ -1,0 +1,12 @@
+<schema xmlns="http://schemas.zongsoft.com/data">
+	<container name="Catalog">
+		<entity name="Product" table="Catalog_Product">
+			<key>
+				<member name="ProductId" />
+			</key>
+			<property name="ProductId" type="uint" nullable="false" />
+			<property name="SiteId" type="uint" nullable="false" />
+			<property name="Name" type="nvarchar" length="80" nullable="false" />
+		</entity>
+	</container>
+</schema>

@@ -1,0 +1,15 @@
+{
+  "version": "0.1.0-preview.9",
+  "packages": {
+    "Zongsoft.Core": "8.7.0",
+    "Zongsoft.Plugins": "8.2.0",
+    "Zongsoft.Data": "8.2.0",
+    "Zongsoft.CodeAnalysis": "1.3.0"
+  },
+  "tools": {
+    "Deployer": "8.1.0",
+    "Packager": "2.1.0",
+    "Migrator": "2.1.0",
+    "Containerizer": "2.2.0"
+  }
+}

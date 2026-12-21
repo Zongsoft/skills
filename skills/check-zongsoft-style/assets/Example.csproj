@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<ZongsoftGuidelinesSynchronization>$(MSBuildProjectDirectory)</ZongsoftGuidelinesSynchronization>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Zongsoft.CodeAnalysis" Version="1.3.0" PrivateAssets="all" />
+	</ItemGroup>
+</Project>

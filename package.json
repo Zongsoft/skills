@@ -1,0 +1,27 @@
+{
+  "name": "zongsoft-agent-skills",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "sync": "node eng/catalog.mjs sync",
+    "check": "node eng/catalog.mjs check",
+    "build": "node eng/catalog.mjs build",
+    "lock": "node eng/catalog.mjs lock && npm run sync",
+    "release": "node eng/catalog.mjs release",
+    "eval": "node eng/evaluations.mjs",
+    "eval:review": "node eng/eval-review.mjs",
+    "eval:verify": "node eng/eval-artifacts.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "accept": "node eng/accept.mjs",
+    "installTest": "node eng/install-test.mjs",
+    "hosts": "node eng/hosts.mjs",
+    "candidate": "node eng/candidate.mjs",
+    "schemas": "node eng/catalog.mjs schemas && npm run sync"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}

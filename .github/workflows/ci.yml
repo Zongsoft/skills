@@ -1,0 +1,45 @@
+name: Check marketplace
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: skills
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: skills
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+      - run: npm ci --ignore-scripts
+      - run: npm run sync
+      - run: npm run check
+      - run: npm run eval
+      - run: npm test
+      - run: npm run build
+      - name: Check generated metadata locations
+        run: |
+          test -f artifacts/build/.agents/plugins/marketplace.json
+          test -f artifacts/build/sources.lock.json
+          test ! -e .agents/plugins/marketplace.json
+          test ! -e sources.lock.json
+      - run: npm run accept
+      - run: npm run hosts
+      - name: Exercise Codex installation and upgrade
+        run: |
+          npm install -g @openai/codex
+          codex --version
+          npm run installTest

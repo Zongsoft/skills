@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+
+export function validateRouting(task, owner, names) {
+	const rule = task.routing ?? {};
+	assert(Object.keys(rule).every(k => ['prefer', 'alternatives', 'require', 'exclude', 'none'].includes(k)));
+	const { prefer, alternatives = [], require = [], exclude = [], none } = rule;
+	assert([alternatives, require, exclude].every(Array.isArray));
+	const positive = task.expect_activation !== false;
+	const preferred = prefer ?? (positive ? owner : undefined);
+	assert(none === undefined || none === true);
+	assert(none ? !positive && !preferred && !alternatives.length && !require.length : preferred || require.length);
+	const allow = [...new Set([preferred, ...alternatives, ...require].filter(Boolean))];
+	for (const name of [...allow, ...exclude]) assert(names.includes(name), 'Unknown routing target ' + name);
+	assert(!allow.some(name => exclude.includes(name) || (!positive && name === owner)), 'Conflicting routing rule');
+}
+
+export function routingStatus({ task, mode, skill }, record) {
+	const { loaded, quotations, usedSkill } = record;
+	if (mode === 'baseline') return loaded.length ? 'conflict' : 'baseline';
+	const guard = task.expect_activation === false;
+	const { prefer, alternatives = [], require = [], exclude = [], none } = task.routing ?? {};
+	const preferred = prefer ?? (guard ? undefined : skill);
+	if (loaded.some(n => exclude.includes(n) || (guard && n === skill))) return 'conflict';
+	if (usedSkill === false && (loaded.length || quotations)) return 'inconsistent';
+	if (none) {
+		if (loaded.length) return 'conflict';
+		return usedSkill === false && quotations === 0 ? 'declared-none' : 'unverified';
+	}
+	if (!loaded.length) return usedSkill === false ? 'missing' : 'unverified';
+	if (!require.every(n => loaded.includes(n))) return 'partial';
+	if (mode === 'explicit' && !loaded.includes(skill)) return 'missing';
+	if (preferred && loaded.includes(preferred)) return 'preferred';
+	if (alternatives.some(n => loaded.includes(n))) return 'alternative';
+	return preferred ? 'other' : 'required';
+}
+
+const compact = s => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+export function assess(trial, record) {
+	const { id, mode, task } = trial;
+	const { output, loaded } = record;
+	assert(typeof output === 'string' && Array.isArray(loaded) && loaded.every(s => typeof s === 'string'));
+	const complete = record.complete === true && output.trim().length > 0;
+	const routing = complete ? routingStatus(trial, record) : 'incomplete';
+	const route = ['unverified', 'inconsistent', 'incomplete'].includes(routing) ? null :
+		['baseline', 'declared-none', 'preferred', 'alternative', 'required'].includes(routing);
+	const issues = [];
+	if (!complete) issues.push('incomplete');
+	const text = compact(output);
+	if (!text || text === compact(task.prompt) || text === compact(trial.prompt)) issues.push('prompt echo');
+	for (const [index, { type, config }] of task.graders.entries()) {
+		if (!['output-matches', 'output-not-matches'].includes(type)) continue;
+		const found = new RegExp(config.pattern, 'iu').test(output);
+		if (found !== (type === 'output-matches'))
+			issues.push((found ? 'contradiction' : 'missing') + ' #' + (index + 1));
+	}
+	return { id, mode, guard: task.expect_activation === false, route, routing, matched: !issues.length, issues, rubric: task.rubric };
+}

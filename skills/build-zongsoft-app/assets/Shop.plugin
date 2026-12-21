@@ -1,0 +1,13 @@
+<plugin name="Shop">
+	<manifest>
+		<assemblies>
+			<assembly name="Inventory" />
+		</assemblies>
+		<dependencies>
+			<dependency name="Main" />
+		</dependencies>
+	</manifest>
+	<extension path="/Shop">
+		<object name="Inventory" type="Inventory.Stock, Inventory" />
+	</extension>
+</plugin>
