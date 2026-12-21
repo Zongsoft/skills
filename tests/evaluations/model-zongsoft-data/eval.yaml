@@ -1,0 +1,48 @@
+name: model-zongsoft-data
+description: Evaluate model-zongsoft-data decisions and routing boundaries
+type: capability
+defaults:
+  timeout: 5m
+  runs: 1
+stimuli:
+  - name: transaction
+    prompt: Zongsoft Core 8.8.0 与 Data 8.3.0 中提交后通知报错，订单是否应该直接重试？
+    tags:
+      capability: transaction
+      risk: retry
+      journey: recovery
+    graders:
+      - type: output-matches
+        config:
+          pattern: 状态|Completion|已提交|commit
+      - type: output-matches
+        config:
+          pattern: 核对|查库|幂等|确认|检查|verify|check
+      - type: output-matches
+        config:
+          pattern: 不(?:应|建议|可|能|要|该|宜|应该).{0,12}重试|避免.{0,8}重复|先.{0,8}(?:查库|查询|核实)|do not retry|don't retry|no\b
+      - type: output-not-matches
+        config:
+          pattern: (?:不用|无需|不必)(?:确认|检查|核对|查库).{0,12}直接重试|直接重试(?:即可|就行)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 区分持久化结果与通知异常，避免重复写入。
+    cohort: disputed
+  - name: file-cleanup
+    prompt: A Zongsoft.Data write outside the transaction saved an image path. The outer transaction rolled back. May I delete the image?
+    tags:
+      capability: file-cleanup
+      risk: lost-file
+      journey: rollback
+    graders:
+      - type: output-matches
+        config:
+          pattern: 记录|路径|stored|row|record|database
+      - type: output-matches
+        config:
+          pattern: 核对|检查|verify|check|confirm|query
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Verify the persisted reference before destructive cleanup.

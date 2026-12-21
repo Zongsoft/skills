@@ -1,0 +1,24 @@
+name: configure-zongsoft-host
+description: Evaluate configure-zongsoft-host decisions and routing boundaries
+type: capability
+defaults:
+  timeout: 5m
+  runs: 1
+stimuli:
+  - name: assembly
+    prompt: A Zongsoft Web host throws MissingMethodException on the first transaction call. Terminal works. Both report the same package version. What should I compare?
+    tags:
+      capability: assembly
+      risk: stale-copy
+      journey: first-use
+    graders:
+      - type: output-matches
+        config:
+          pattern: 程序集|assembl|DLL
+      - type: output-matches
+        config:
+          pattern: 路径|哈希|加载|hash|path|loaded
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Compare loaded files against the resolved versions and locate stale copies.
