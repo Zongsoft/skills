@@ -28,13 +28,15 @@ tar -tf "archives/shop(migrate)@1.0.0_linux-x64.tar.gz"
 
 Migrator 2.1.0 应包含 migration.json、.artifacts/sqlite/1.sql 和执行器。不要运行启动脚本。相对数据库路径可能导致参数检查失败。
 
-已有 Shop.csproj 示例或等效的业务项目时，可继续用 Packager 2.1.0 和 Containerizer 2.2.0 验证交付目录。将下列名称和入口换成项目实际值。示例使用框架依赖部署，发布目录在项目外。`dotnet-pack` 的相对输出以 source 为基准。
+已有 Shop.csproj 示例或等效的业务项目时，可用 Packager 和 Containerizer 3.0.0 或更高版本验证交付目录。将下列名称和入口换成项目实际值。示例使用框架依赖部署，发布目录在项目外。`dotnet-pack` 的相对输出以 source 为基准。
 
 ```sh
 dotnet publish app/Shop.csproj -c Release -p:UseAppHost=false -o publish
-dotnet-pack tar --source:publish --output:../linux --name:shop --version:1.0.0 --daemon:Shop --platform:linux --architecture:x64 --framework:net11.0
-tar -tf linux/Shop@1.0.0-x64.tar.gz
-dotnet-containerize plan linux/Shop@1.0.0-x64.tar.gz --name:shop --version:1.0.0 --output:plans
+dotnet-pack tar --source:publish --output:../linux --name:shop --version:1.0.0 --daemon:Shop --platform:linux --architecture:x64 --runtime:dotnet "--daemon-command:dotnet ./Shop.dll"
+tar -tf linux/shop@1.0.0-x64.tar.gz
+dotnet-containerize plan linux/shop@1.0.0-x64.tar.gz --name:shop --version:1.0.0 --output:plans
 ```
 
-检查 Shop.dll、plugins 下的清单和业务 DLL、.bindings，以及计划中的 stage、architecture 和包路径。文件名的大小写按实际输出填写。检查通过只能说明包和计划可生成。目标主机还需相应运行时、适用的本机依赖、经审查的服务配置和独立运行验收。
+检查 `Shop.dll`、`Shop.runtimeconfig.json`、插件清单、业务 DLL 和 `.bindings`。包名取自 `--name:shop`，`--daemon:Shop` 选择 `Shop.service`。安装根的 `.application` 记录主服务、工作目录、命令和运行要求。旧包缺少该文件时先重新制包。
+
+核对草稿的 stage、architecture 和包路径。将 `[shop]` 中的空 `runtime=` 补为 `runtime=dotnet`，包内声明只限制选择范围。容器化交付使用独立的 `migration#N`，不要给应用包传 `--migration`。检查通过只能说明包和计划可生成。目标主机还需相应运行时、适用的本机依赖、经审查的服务配置和独立运行验收。
