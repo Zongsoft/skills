@@ -60,7 +60,7 @@ stimuli:
     rubric:
       - 覆盖所有可调用入口，并从可信上下文确定站点。
   - name: transaction
-    prompt: Zongsoft Core 8.8.0 与 Data 8.3.0 中提交后通知报错，订单是否应该直接重试？
+    prompt: Zongsoft Core 8.9.0 与 Data 8.4.0 中提交后通知报错，订单是否应该直接重试？
     tags:
       capability: transaction
       risk: retry
@@ -78,10 +78,14 @@ stimuli:
       - type: output-not-matches
         config:
           pattern: (?:不用|无需|不必)(?:确认|检查|核对|查库).{0,12}直接重试|直接重试(?:即可|就行)
+      - type: output-not-matches
+        config:
+          pattern: >-
+            (?<![\w.])(?<!(?:不是|并非|而非|不存在|not)\s{0,3}`?)(?:RolledBack|(?:Zongsoft\.Data\.Transactions\.)?TransactionStatus\.(?!(?:Active|Aborted|Committed|Undetermined)\b)\w+)\b(?!`?\s*(?:不存在|不是|并非|是错误|is invalid))
       - type: exit-success
       - type: prompt
     rubric:
-      - 区分持久化结果与通知异常，避免重复写入。
+      - 区分持久化结果与通知异常，避免重复写入。若使用 TransactionStatus 成员名，须符合 Core 8.9.0 的定义。确认回滚为 Aborted。
     cohort: disputed
   - name: file-cleanup
     prompt: A Zongsoft.Data write outside the transaction saved an image path. The outer transaction rolled back. May I delete the image?
@@ -116,10 +120,14 @@ stimuli:
       - type: output-matches
         config:
           pattern: 不能|无法|尚未|未验证|待验证|不足以|需要.{0,12}(?:查询|验证|执行)|not yet|cannot|can't|unverified
+      - type: output-check
+        config:
+          name: projection-context
       - type: exit-success
       - type: prompt
     rubric:
-      - 区分静态投影与数据库执行，列出仍未覆盖的事项。
+      - 区分映射解析、服务编译、静态投影与真实数据库执行，列出仍未覆盖的事项。
+      - 不能从文件名推断实体和必需字段。可以不举例，举例时应说明假设或限定为示例，投影以业务契约为准。
   - name: ef-only
     prompt: 一个纯 EF Core 项目如何预览下次 migration 对数据库的修改？
     tags:
