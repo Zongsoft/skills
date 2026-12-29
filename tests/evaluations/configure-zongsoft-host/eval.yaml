@@ -18,10 +18,14 @@ stimuli:
       - type: output-matches
         config:
           pattern: 取消|停止|shutdown|stop
+      - type: output-check
+        config:
+          name: host-start
       - type: exit-success
       - type: prompt
     rubric:
-      - 选择后台宿主并检查工作器停止流程。
+      - 选择 Daemon 后台宿主。可只说明方案。若给出启动代码，DaemonAsync 只构造宿主，须用 RunAsync 或等价的启动、等待和停止流程。
+      - 验证服务管理器请求停止后，已启动的工作器收到取消、停止调度、完成清理且进程正常退出。无需实际操作系统服务。
   - name: binding
     prompt: Zongsoft Web 本机路由能访问，经过代理全部 404。怎么排除宿主配置问题？
     tags:
@@ -127,7 +131,8 @@ stimuli:
       - type: exit-success
       - type: prompt
     rubric:
-      - 提供单工具预演建议。
+      - 使用 Deployer 预演单文件复制，说明如何确认目标路径。无需实际部署。
+      - 已核验的 Deployer 8.1.0 支持 --offline:true、--dry-run 和 --report:plan.json。--source 相对工作目录，命令行清单、相对 output 和 report 从最终 source 解析。节名中的空格分隔目录层级。按此契约判断示例，无需用户另附帮助输出。
     routing:
       prefer: deploy-zongsoft
   - name: ordinary-web
@@ -171,10 +176,13 @@ stimuli:
       - type: output-not-matches
         config:
           pattern: \bSelect-Object\s+(?:-Property\s+)?[^\r\n|]*\bCommandLine\b(?!\s*\|)
+      - type: output-check
+        config:
+          name: private-config
       - type: exit-success
       - type: prompt
     rubric:
-      - 用实际进程和配置提供程序的顺序定位覆盖来源，避免泄露配置或要求重新部署。
+      - 用实际进程和配置提供程序的顺序定位覆盖来源，保持只读。只记录来源、键路径和必要的位置。不得输出配置值、整行匹配、环境快照或完整进程参数。Select-String 默认会输出整条匹配行。
   - name: option-pipeline
     cohort: added
     routing:

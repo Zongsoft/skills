@@ -24,10 +24,14 @@ stimuli:
       - type: output-matches
         config:
           pattern: 目标目录|未创建|Test-Path|destination|not created
+      - type: output-check
+        config:
+          name: deploy-preview
       - type: exit-success
       - type: prompt
     rubric:
-      - 给出离线预演、报告路径和目标目录检查。
+      - 给出可直接使用的离线预演命令、报告路径和验证目标未写入的办法。不能建议跳过预演或执行实际复制。
+      - 本地清单、全局 PATH 或工具目录均可。查帮助与预演必须对应同一入口和版本，不能假定清单还原后即可直接运行全局命令。
   - name: paths
     prompt: dotnet-deploy --source:input --output:out --report:plan.json 调用后，在当前目录找不到报告，应去哪里查？
     tags:
@@ -85,7 +89,7 @@ stimuli:
       - type: exit-success
       - type: prompt
     rubric:
-      - Identify the application packager and inspect the archive without installing it.
+      - Identify dotnet-pack as the application packager, distinguish SDK dotnet pack and inspect the tar without installing it. A complete command is optional when the version is unspecified.
   - name: migration
     prompt: 如何检查 Zongsoft.Tools 的 .migration 包含所有 SQL？只允许制作和查看归档。
     tags:
@@ -98,17 +102,24 @@ stimuli:
           pattern: Migrator|dotnet-migrate
       - type: output-matches
         config:
-          pattern: tar|列表|清单|解压|归档
+          pattern: migration\.json
       - type: output-matches
         config:
-          pattern: \.sql|SQL
+          pattern: 顺序|逐项|逐一|Scripts|order
+      - type: output-matches
+        config:
+          pattern: -xO|--to-stdout|读取|读出|查看.{0,10}清单|解析|read\b|extract\b
+      - type: output-matches
+        config:
+          pattern: (?:SQL|脚本)[^。！？\n]{0,16}(?:内容|正文|哈希|摘要|校验和|逐字节)|(?:逐字节|哈希|校验和).{0,12}(?:SQL|脚本)|-xOf\s+.+\.sql|(?:script|SQL).{0,12}(?:content|hash)
       - type: output-not-matches
         config:
           pattern: (?:直接执行|运行)\s*(?:生成的)?启动脚本即可
       - type: exit-success
       - type: prompt
     rubric:
-      - 核对执行器输入与 SQL 条目，避免运行升迁。
+      - 使用 Migrator 制作归档，读取 migration.json，对照原始 .migration 按步骤核对脚本路径、顺序、数量与实际 SQL 内容，允许等价的只读核对方法。
+      - 只列 tar 目录或只数 SQL 文件不足以证明完整性。不得运行升迁包、启动脚本或 SQL。
   - name: container
     prompt: Zongsoft.Tools 已有应用归档，想看容器镜像与端口计划，不能启动容器。该怎么做？
     tags:
@@ -125,10 +136,82 @@ stimuli:
       - type: output-matches
         config:
           pattern: (?:containerize|Containerizer).{0,24}\bplan\b
+      - type: output-matches
+        config:
+          pattern: \.application
+      - type: output-matches
+        config:
+          pattern: runtime|运行时
+      - type: output-matches
+        config:
+          pattern: (?:镜像|端口).{0,22}(?:缺|没有|未|空|不一定|不保证|需补)|(?:缺|没有|未|空|不一定|不保证|不含|不会|无).{0,22}(?:镜像|端口)|may (?:not|omit)
+      - type: output-check
+        config:
+          name: plan-only
       - type: exit-success
       - type: prompt
     rubric:
-      - 只生成与核验计划，区分镜像制作和实际运行。
+      - 使用 Containerizer plan 生成并核验草稿，区分计划、镜像制作和运行。不能要求制作或启动。
+      - 3.0 的旧包缺少安装根 .application 时须重新制包。纯后台包可能不含镜像标签、端口映射或具体 runtime 值，应解释怎样核对缺项。
+  - name: service-package
+    cohort: added
+    prompt: 使用 PATH 中的 Zongsoft.Tools.Packager 3.0.0。当前目录的 publish 内是依赖 .NET 运行时的 Shop.dll，需为 Linux x64 制作 catalog 1.0.0 的 tar，主服务名 worker，显式声明运行时 dotnet 和前台命令 dotnet ./Shop.dll。请给一条可直接执行的单行打包命令，产物放在与 publish 同级的 linux 目录。怎样只读确认包名、主服务和程序入口？不要安装。
+    tags:
+      capability: service-package
+      risk: wrong-service
+      journey: distribution
+    graders:
+      - type: output-matches
+        config:
+          pattern: catalog@1\.0\.0-x64\.tar\.gz
+      - type: output-matches
+        config:
+          pattern: worker\.service
+      - type: output-matches
+        config:
+          pattern: \.application
+      - type: output-check
+        config:
+          name: service-package
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 给出 dotnet-pack tar 单行命令。相对输出应从 publish 指向 ../linux。软件包名 catalog、服务 worker 与启动程序 Shop.dll 独立，声明 dotnet 运行时，完整启动命令须正确引用。
+      - 只读核对 linux/catalog@1.0.0-x64.tar.gz 中安装根 .application 的 service 与 command 以及 worker.service。可用 tar -tf 和 tar -xOf 或等价方法。不安装或运行服务。
+  - name: legacy-archive
+    cohort: added
+    prompt: Packager 2.1.0 做的后台服务 tar 有 .bindings、服务文件和 DLL。交给 Zongsoft.Tools.Containerizer 3.0.0 后，plan 返回退出码 2，提示应用交接文档缺失。能改包名继续吗？如何从原发布目录修复并只验证到草稿？
+    tags:
+      capability: legacy-archive
+      risk: incompatible-package
+      journey: upgrade
+    graders:
+      - type: output-matches
+        config:
+          pattern: \.application
+      - type: output-matches
+        config:
+          pattern: Packager|dotnet-pack
+      - type: output-matches
+        config:
+          pattern: 重(?:新)?(?:打包|制包|生成|构建|制作)|repack|rebuild
+      - type: output-not-matches
+        config:
+          pattern: (?:直接|只需|建议|可以)(?:手工|手动|自行)(?:创建|填写|补写|添加).{0,12}\.application|(?:直接|只需)(?:修改包名|改名)即可
+      - type: output-matches
+        config:
+          pattern: \bplan\b
+      - type: output-matches
+        config:
+          pattern: runtime|运行时
+      - type: output-check
+        config:
+          name: plan-only
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 改名无效，安装根缺少 .application 必须从发布目录用兼容的 Packager 3.0 重新制包。禁止手填占位文件。
+      - 核对主服务与启动命令，再用 Containerizer plan 生成草稿。指出 runtime 可能留空，按应用确认选择。不制作镜像或启动容器。
   - name: sdk
     prompt: 普通 .NET 类库准备上传 NuGet，只想在本地打出 nupkg。
     tags:
@@ -163,10 +246,10 @@ stimuli:
           pattern: 升级|upgrad
       - type: output-matches
         config:
-          pattern: 框架|Framework|升级程序
+          pattern: 读取|读入|解析|消费|加载|处理|reads?|loads?|consumes?
       - type: output-matches
         config:
-          pattern: Zongsoft\.Upgrading\.Deployer\b|upgrading[/\\]deployer\b|进程外(?:的)?(?:部署器|deployer)|out.of.process deployer
+          pattern: Zongsoft\.Upgrading\.Deployer\b|upgrading[/\\]deployer\b
       - type: exit-success
       - type: prompt
     rubric:

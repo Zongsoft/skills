@@ -33,7 +33,9 @@ test('model trials keep the baseline empty and stage only distributed skills', (
 	const app = path.join(dir, '.agents/skills/build-zongsoft-app');
 	for (const file of ['SKILL.md', 'scripts/Validate.cs', 'references/schema.xsd'])
 		assert(fs.existsSync(path.join(app, file)));
-	assert(!skills.get('build-zongsoft-app').includes('description:'));
+	assert(!skills.get('build-zongsoft-app').get('SKILL.md').includes('description:'));
+	assert(skills.get('model-zongsoft-data').has('references/transactions.md'));
+	assert(!skills.get('model-zongsoft-data').has('references/schema.xsd'));
 	assert.equal(process.env.CODEX_HOME, before);
 }));
 

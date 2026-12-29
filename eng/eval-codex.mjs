@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { testDistribution } from './catalog.mjs';
 import { hash, sources } from './distribution.mjs';
-import { root, read, safe } from './resources.mjs';
+import { root, read, safe, inventory } from './resources.mjs';
 
 const schema = {
 	type: 'object', additionalProperties: false, required: ['answer', 'evidence', 'usedSkill'],
@@ -14,7 +14,7 @@ const schema = {
 		usedSkill: { type: 'boolean', description: 'Did you actually consult any skill body for this answer? Report false if none. Never load a skill just for reporting.' },
 		evidence: {
 			type: 'array', items: { type: 'string' },
-			description: 'For any SKILL.md bodies actually consulted for this answer, give one verbatim quotation of 20 or more characters from the body of each. Exclude menu descriptions and headers. Leave empty if none. Do not open or select any skills merely to fill this field.'
+			description: 'For each skill consulted, quote 20 or more consecutive characters verbatim from its SKILL.md body or a Markdown reference actually read. Exclude menu descriptions and headers. Leave empty if none. Do not open or select any skills merely to fill this field.'
 		}
 	}
 };
@@ -38,13 +38,16 @@ export function stage(work, dist, mode) {
 			assert(!bodies.has(name), 'Duplicate skill ' + name);
 			fs.cpSync(safe(src, name), target, { recursive: true });
 			const md = read(path.join(target, 'SKILL.md'));
-			bodies.set(name, normalize(md.slice(md.indexOf('\n---\n') + 5)));
+			const docs = new Map([['SKILL.md', normalize(md.slice(md.indexOf('\n---\n') + 5))]]);
+			for (const file of inventory(path.join(target, 'references'))) {
+				if (file.endsWith('.md')) docs.set('references/' + file, normalize(read(safe(target, 'references/' + file))));
+			}
+			bodies.set(name, docs);
 		}
 	}
 	return bodies;
 }
 
-// Validate evidence against unique body text, outside the answer used by the graders.
 function response(trace) {
 	const events = trace.trim().split(/\r?\n/).map(line => JSON.parse(line));
 	const end = events.find(e => e.type === 'turn.completed');
@@ -56,15 +59,28 @@ function response(trace) {
 export function fromEvents(id, model, trace, bodies) {
 	const { result: { answer, evidence, usedSkill }, usage } = response(trace);
 	assert(typeof answer === 'string' && answer.trim() && Array.isArray(evidence) && typeof usedSkill === 'boolean', 'Incomplete answer');
-	const verified = new Map();
+	// Keep matched excerpts separate from the graded answer. Discard unverified text.
+	const verified = new Map(), documents = new Map();
+	const rejected = { short: 0, ambiguous: 0, unmatched: 0 };
 	for (const excerpt of evidence) {
 		const quote = normalize(excerpt);
-		if (quote.length < 12) continue;
-		const found = [...bodies].filter(([, body]) => body.includes(quote));
-		if (found.length === 1) verified.set(found[0][0], excerpt);
+		if (quote.length < 12) { rejected.short++; continue; }
+		const found = [];
+		for (const [name, docs] of bodies) {
+			for (const [file, content] of docs) {
+				if (content.includes(quote)) found.push({ name, file });
+			}
+		}
+		if (found.length !== 1) {
+			rejected[found.length ? 'ambiguous' : 'unmatched']++;
+			continue;
+		}
+		const { name, file } = found[0];
+		verified.set(name, excerpt);
+		documents.set(name, file);
 	}
 	return { id, model, complete: true, usedSkill, loaded: [...verified.keys()], output: redact(answer),
-		evidence: Object.fromEntries(verified), quotations: evidence.length, usage };
+		evidence: Object.fromEntries(verified), documents: Object.fromEntries(documents), rejected, quotations: evidence.length, usage };
 }
 
 function invoke(args, cwd, prompt) {

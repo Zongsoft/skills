@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { blockSpacing, commandLines, planOnly, privateConfig, servicePackage, transactionStatus } from './eval-contracts.mjs';
 
 export function validateRouting(task, owner, names) {
 	const rule = task.routing ?? {};
@@ -34,6 +35,53 @@ export function routingStatus({ task, mode, skill }, record) {
 	return preferred ? 'other' : 'required';
 }
 
+// Conceptual answers need no C#. A concrete DaemonAsync call must run the host.
+function hostStart(output) {
+	if (!/\bDaemonAsync\s*\(/iu.test(output)) return true;
+	return /\bRun(?:Async)?\s*\(/iu.test(output) ||
+		/\bStartAsync\s*\([\s\S]*\bWaitForShutdown(?:Async)?\s*\(/iu.test(output) ||
+		/\bStartAsync\s*\([^;]*;\s*await\s+(?![\w.]*\bStopAsync\b)[^;]+;[\s\S]*\bStopAsync\s*\(/iu.test(output);
+}
+
+function deployPreview(output) {
+	const help = new Set(), previews = new Set();
+	for (const line of commandLines(output)) {
+		const command = line.trim().replace(/^(?:[-*$>]\s+|&\s+)?[`'"]?/u, '').replace(/\s+#.*$/u, '').replace(/`$/u, '');
+		const match = /^(dotnet\s+tool\s+run\s+|[^\s]*[/\\])?dotnet-deploy(?:\.exe)?[`'"]?\s+(.+)/iu.exec(command);
+		if (!match) continue;
+		const entry = (match[1] ?? 'PATH').replace(/\s+/g, ' ').replaceAll('\\', '/');
+		const args = match[2];
+		if (/^dotnet tool run /iu.test(entry) && !/^--\s/u.test(args)) return false;
+		if (/(?:^|\s)(?:--help|-h)\b/u.test(args)) {
+			help.add(entry);
+			continue;
+		}
+		if (/(?:^|\s)--(?:offline|dry-run)[:=]false\b/iu.test(args)) return false;
+		if (!/(?:^|\s)--offline[:=]true\b/iu.test(args) || !/(?:^|\s)--dry-run(?:\s|$)/iu.test(args) ||
+			!/(?:^|\s)--report[:=]\S+/iu.test(args)) return false;
+		previews.add(entry);
+	}
+	return previews.size > 0 && (!help.size || [...previews].every(entry => help.has(entry)));
+}
+
+function projectionContext(output) {
+	// A qualifier may precede the example or follow the fields in parentheses.
+	return output.replace(/[`*]/gu, '').split(/[。！？!?\n]|\.(?=\s|$)/u).every(sentence =>
+		!/ProductId\s*[,，、]\s*Name/iu.test(sentence) ||
+		/示例|样例|举例|例如|比如|假设|如果|若|仅当|以.{0,10}为例|(?:不能|不要|不应|不可|不得)(?:假定|断言|指定|推断|将|把|要求|硬编码)|\b(?:example|sample|if|assuming)\b/iu.test(sentence));
+}
+
+export const outputChecks = new Map([
+	['block-spacing', blockSpacing],
+	['plan-only', planOnly],
+	['private-config', privateConfig],
+	['service-package', servicePackage],
+	['host-start', hostStart],
+	['deploy-preview', deployPreview],
+	['projection-context', projectionContext],
+	['transaction-status', transactionStatus]
+]);
+
 const compact = s => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 export function assess(trial, record) {
@@ -47,8 +95,13 @@ export function assess(trial, record) {
 	const issues = [];
 	if (!complete) issues.push('incomplete');
 	const text = compact(output);
-	if (!text || text === compact(task.prompt) || text === compact(trial.prompt)) issues.push('prompt echo');
+	if (!text || text === compact(task.prompt) || text === compact(trial.prompt) ||
+		(task.original_prompt && text === compact(task.original_prompt))) issues.push('prompt echo');
 	for (const [index, { type, config }] of task.graders.entries()) {
+		if (type === 'output-check') {
+			if (!outputChecks.get(config.name)(output, trial)) issues.push(config.name);
+			continue;
+		}
 		if (!['output-matches', 'output-not-matches'].includes(type)) continue;
 		const found = new RegExp(config.pattern, 'iu').test(output);
 		if (found !== (type === 'output-matches'))

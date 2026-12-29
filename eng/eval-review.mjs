@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { judge } from './eval-codex.mjs';
-import { focusInput } from './evaluations.mjs';
+import { evaluationInput } from './evaluations.mjs';
 import { hash } from './distribution.mjs';
 import { read } from './resources.mjs';
 
@@ -28,7 +28,8 @@ export function blind(group, records, names) {
 		const j = randomInt(i + 1);
 		[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
 	}
-	const { prompt, rubric } = group[0].task;
+	const { rubric } = group[0].task;
+	const prompt = group.find(row => row.mode !== 'explicit')?.prompt ?? group[0].task.prompt;
 	const labels = new Map();
 	const answers = shuffled.map(({ id }, index) => {
 		const label = String.fromCharCode(65 + index);
@@ -48,15 +49,19 @@ export function unblind(labels, reviews) {
 	});
 }
 
-async function review(input, model) {
-	const { file, plan, names, records, sourceHash, planHash } = focusInput(input);
+export function reviewGroups(plan) {
+	return Map.groupBy(plan, row => row.id.slice(0, row.id.lastIndexOf('/')));
+}
+
+async function review(input, model, ...options) {
+	const { file, plan, names, records, sourceHash, planHash } = evaluationInput(input, options);
 	assert.match(model ?? '', /^[a-z0-9][\w.-]*$/);
 	const destination = file.replace(/\.json$/, '-review.json');
 	const signature = hash(JSON.stringify([sourceHash, planHash, model, instructions, format]));
 	const state = fs.existsSync(destination) ? JSON.parse(read(destination)) :
 		{ sourceHash, planHash, model, signature, groups: [] };
 	assert.equal(state.signature, signature, 'Review inputs changed');
-	const groups = Map.groupBy(plan, row => row.task);
+	const groups = reviewGroups(plan);
 	const done = new Set(state.groups.flatMap(g => g.results.map(r => r.id)));
 	const pending = [...groups.values()].filter(group => !group.every(t => done.has(t.id)));
 	const jobs = Number(process.env.ZONGSOFT_EVAL_JOBS ?? 2);
@@ -73,7 +78,7 @@ async function review(input, model) {
 				const temp = destination + '.' + process.pid + '.tmp';
 				fs.writeFileSync(temp, JSON.stringify(state, null, 2), { flag: 'wx' });
 				fs.renameSync(temp, destination);
-				console.log(state.groups.length + '/' + groups.size, group[0].task.name);
+				console.log(state.groups.length + '/' + groups.size, group[0].id.slice(0, group[0].id.lastIndexOf('/')));
 			} catch (error) { failure = error; }
 		}
 	}

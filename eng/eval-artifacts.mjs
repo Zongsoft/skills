@@ -6,7 +6,7 @@ import { testDistribution } from './catalog.mjs';
 import { versions, hash } from './distribution.mjs';
 import { read, root } from './resources.mjs';
 import { exampleSkill, sandbox } from './sandbox.mjs';
-import { focusInput } from './evaluations.mjs';
+import { evaluationInput } from './evaluations.mjs';
 
 // Accept a small data language per task. Never execute a suggested command or arbitrary source.
 const fences = { option: 'xml', mapping: 'xml', deploy: 'ini', csharp: 'csharp' };
@@ -88,7 +88,7 @@ function fixtures({ dir, run }, dist) {
 		csharp(code, answer, check) {
 			const body = code.split(/\r?\n/).map(line => line ? '\t\t' + line : '').join('\n');
 			fs.writeFileSync(path.join(style, 'Example.cs'), sample.slice(0, begin) + body + sample.slice(end));
-			check('strict build', () => run('dotnet', [...build, '-p:OutputType=Exe'], style));
+			check('strict build', () => run('dotnet', [...build, '--no-incremental', '-p:OutputType=Exe'], style));
 			check('branch results', () => run('dotnet', ['bin/Debug/net11.0/Example.dll'], style));
 			check('minimal block', () => assert.equal(code.split('{').length, 2));
 		},
@@ -113,8 +113,9 @@ function fixtures({ dir, run }, dist) {
 	};
 }
 
-async function verify(input) {
-	const { file, plan, records, sourceHash, planHash } = focusInput(input);
+async function verify(input, ...options) {
+	const { file, plan, records, sourceHash, planHash } = evaluationInput(input, options);
+	assert(plan.some(t => t.task.artifact), 'No artifact tasks selected');
 	const dist = await testDistribution();
 	const rows = [];
 	sandbox(context => {
@@ -147,4 +148,4 @@ async function verify(input) {
 	if (rows.some(r => r.failed && !r.id.endsWith('/baseline'))) process.exitCode = 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await verify(process.argv[2]);
+if (process.argv[1] === fileURLToPath(import.meta.url)) await verify(...process.argv.slice(2));

@@ -58,6 +58,8 @@ npm run build
 
 在 `tests/evaluations/<技能>/eval.yaml` 维护至少五个不同能力的任务和反向触发用例。`npm run eval` 离线检查[评测计划](tests/evaluations.md)。`npm test` 另含评分回放。`npm run eval -- run MODEL` 使用当前 Codex 登录和额度，只向临时项目放置技能，保留日常插件状态。中断后用 `npm run eval -- resume FILENAME` 指定 `artifacts/` 中的结果文件名继续。
 
+用 `npm run eval -- --focus` 预览定向范围。先用 `npm run eval -- score artifacts/evaluation-123.json --original` 离线回放历史回答，再用 `npm run eval -- run MODEL --focus` 只测新增和争议场景。恢复和评分时保持相同分组。匿名复核可用 `npm run eval:review -- evaluation-456.json JUDGE_MODEL` ，这会额外消耗 Codex 额度。`npm run eval:verify -- evaluation-456.json` 在临时 .NET 项目中验证受限代码块，不调用模型。用 `npm run eval:results -- evaluation-456.json` 汇总。上述命令默认使用单轮定向组，其他范围需沿用答题时的 `--all`、`--original` 或 `--cases` 选项和 `--repeat` 轮数。
+
 构建工具只在 `artifacts/build/` 或 `artifacts/release/` 中生成 `.agents/plugins/marketplace.json` 和 `sources.lock.json`。市场索引里的路径相对分发目录。来源锁记录各文件的来源和哈希，包括市场索引和安装脚本。只提交源文件，生成物留在 `artifacts/`。
 
 构建工具自动扫描 `skills/` 的直属技能目录。向已有插件添加技能无需修改 `sources.json`。每个已登记的插件至少应有一个技能。构建时将扫描到的文件放入 `plugins/<插件>/skills/<技能>/`，来源锁记录每个文件的源码路径和分发路径。日常构建沿用 `versions.json` 中的版本，准备发布时再统一调整。构建时在每个分发插件的 `.codex-plugin/plugin.json` 写入清单。更新这些字段后运行 `npm run sync` 和 `npm run build`，再从 `artifacts/build` 测试安装。

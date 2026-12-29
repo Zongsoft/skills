@@ -6,7 +6,8 @@ defaults:
   runs: 1
 stimuli:
   - name: nested-if
-    prompt: Zongsoft 严格构建报 ZS2005，外层 if 直接包含另一个带 else 的 if。最小修复是什么？
+    original_prompt: Zongsoft 严格构建报 ZS2005，外层 if 直接包含另一个带 else 的 if。最小修复是什么？
+    prompt: Zongsoft 严格构建报 ZS2005，外层 if 直接包含另一个带 else 的 if。最小修复是什么？请说明怎样重新严格构建并验证分支行为。
     tags:
       capability: nested-if
       risk: changed-branch
@@ -18,10 +19,13 @@ stimuli:
       - type: output-matches
         config:
           pattern: 外层|外部|outer|else
+      - type: output-matches
+        config:
+          pattern: ZongsoftCodeStyleStrict|(?:重新|再次|重跑|复验|运行|执行).{0,14}严格(?:模式)?(?:构建|编译)|strict build
       - type: exit-success
       - type: prompt
     rubric:
-      - 给外层补块，保留原分支归属并复验。
+      - 只为外层语句体补块，保留内层 else 的归属。重新严格构建并检查内层两种结果及外层条件不成立时的行为。
   - name: strict
     prompt: 新建 Zongsoft.CodeAnalysis 示例，第一次严格编译报 IDE0055，第二次没事。怎样查首次配置加载问题？
     tags:
@@ -179,7 +183,10 @@ stimuli:
       - type: output-not-matches
         config:
           pattern: if\s*\(\s*quantity\s*>\s*0\s*\)\s*\{
+      - type: output-check
+        config:
+          name: block-spacing
       - type: exit-success
       - type: prompt
     rubric:
-      - 仅为外层语句体补块，严格构建通过且禁用、负值、零和正值分支结果保持不变。
+      - 仅为外层语句体补块，内层保留原状。外层右花括号与后续同层 return 0; 之间必须有空行，否则严格构建报告 ZS2003。禁用、负值、零和正值分支结果保持不变。

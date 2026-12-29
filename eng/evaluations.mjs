@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import { assess, validateRouting } from './eval-score.mjs';
+import { assess, outputChecks, validateRouting } from './eval-score.mjs';
 import { root, read, safe } from './resources.mjs';
 import { discoverSkills } from './skill.mjs';
 import { hash, sources } from './distribution.mjs';
@@ -19,6 +19,10 @@ export function validateSuite(spec, skill, names) {
 		assert.match(name, /^[a-z][a-z0-9-]+$/);
 		assert(!ids.has(name), `Duplicate stimulus ${name}`);
 		ids.add(name);
+		if (item.original_prompt !== undefined) {
+			assert(typeof item.original_prompt === 'string' && item.original_prompt.trim(), 'Missing original prompt in ' + name);
+			assert(!names.some(id => item.original_prompt.toLowerCase().includes(id)), 'Named target in original prompt: ' + name);
+		}
 		const key = prompt.trim().toLowerCase();
 		assert(key && !prompts.has(key), `Missing or repeated task ${name}`);
 		assert(!names.some(id => key.includes(id)), `Named target in ${name}`);
@@ -38,7 +42,9 @@ export function validateSuite(spec, skill, names) {
 			if (['output-matches', 'output-not-matches'].includes(grader.type)) {
 				assert.match(grader.config?.pattern ?? '', /\S/);
 				assert(!new RegExp(grader.config.pattern, 'iu').test(''), `Empty match in ${name}`);
-			} else assert(['exit-success', 'prompt'].includes(grader.type));
+			} else if (grader.type === 'output-check') {
+				assert(outputChecks.has(grader.config?.name), `Unknown output check ${grader.config?.name} in ${skill}/${name}`);
+			} else assert(['exit-success', 'prompt'].includes(grader.type), `Unknown grader ${grader.type} in ${skill}/${name}`);
 		}
 	}
 	assert(capabilities.size >= 5 && boundaries >= 1, `Insufficient scenarios for ${skill}`);
@@ -54,7 +60,7 @@ export function loadSuites() {
 	});
 }
 
-export function trials(suites, { group = 'all', repeats = 1 } = {}) {
+export function trials(suites, { group = 'all', repeats = 1, cases } = {}) {
 	assert(['all', 'original', 'focus'].includes(group));
 	assert(Number.isInteger(repeats) && repeats >= 1 && repeats <= 5);
 	const result = [];
@@ -65,7 +71,8 @@ export function trials(suites, { group = 'all', repeats = 1 } = {}) {
 			const modes = task.expect_activation === false ? ['automatic'] : ['baseline', 'automatic', 'explicit'];
 			for (const mode of modes) {
 				const named = [...new Set([suite.name, ...task.routing?.require ?? []])];
-				const prompt = (mode === 'explicit' ? named.map(n => '$' + n).join(' ') + ' ' : '') + task.prompt;
+				const question = group === 'original' ? task.original_prompt ?? task.prompt : task.prompt;
+				const prompt = (mode === 'explicit' ? named.map(n => '$' + n).join(' ') + ' ' : '') + question;
 				for (let round = 1; round <= repeats; round++) {
 					const key = suite.name + '/' + task.name + (repeats === 1 ? '' : '/' + round);
 					result.push({ id: key + '/' + mode, skill: suite.name, mode, prompt, task });
@@ -73,7 +80,15 @@ export function trials(suites, { group = 'all', repeats = 1 } = {}) {
 			}
 		}
 	}
-	return result;
+	if (!cases) return result;
+	assert(Array.isArray(cases) && cases.length && new Set(cases).size === cases.length, 'Choose distinct cases');
+	const tasks = new Set(result.map(t => t.task));
+	for (const name of cases)
+		assert.equal([...tasks].filter(task => task.name === name).length, 1, 'Unknown or ambiguous case: ' + name);
+	const selected = result.filter(t => cases.includes(t.task.name));
+	// Keep older unfiltered recording order intact. Run a targeted set one round at a time.
+	const round = t => Number(t.id.split('/')[2]);
+	return repeats === 1 ? selected : selected.sort((a, b) => round(a) - round(b));
 }
 
 export function score(plan, records) {
@@ -118,11 +133,24 @@ export function report(plan, records) {
 	if (results.some(r => !r.route || (r.mode !== 'baseline' && !r.matched))) process.exitCode = 1;
 }
 
-// Only the explicitly selected focus recording is eligible for model review.
-export function focusInput(input) {
+export function selectionOptions(options, fallback = 'all') {
+	assert(options.every(o => /^--(original|focus|all|repeat=[1-5]|cases=[a-z0-9-]+(?:,[a-z0-9-]+)*)$/.test(o)), 'Unknown evaluation option');
+	const groups = options.filter(o => o === '--original' || o === '--focus' || o === '--all');
+	assert(groups.length <= 1, 'Choose one group');
+	assert(options.filter(o => o.startsWith('--repeat=')).length <= 1, 'Specify --repeat once');
+	const repeats = Number(options.find(o => o.startsWith('--repeat='))?.split('=')[1] ?? 1);
+	const selection = options.filter(o => o.startsWith('--cases='));
+	assert(selection.length <= 1, 'Specify --cases once');
+	const cases = selection[0]?.slice('--cases='.length).split(',');
+	const group = groups[0]?.slice(2) ?? (cases ? 'all' : fallback);
+	return { group, repeats, cases };
+}
+
+// Review defaults to a single focus round. Explicit selections must match every recorded ID.
+export function evaluationInput(input, options = []) {
 	assert.match(input, /^evaluation-\d+\.json$/);
 	const file = safe(root, 'artifacts/' + input);
-	const suites = loadSuites(), plan = trials(suites, { group: 'focus' });
+	const suites = loadSuites(), plan = trials(suites, selectionOptions(options, 'focus'));
 	const raw = JSON.parse(read(file));
 	score(plan, raw);
 	assert(raw.every(r => r.complete && r.output.trim() && r.snapshot && typeof r.usedSkill === 'boolean'));
@@ -134,17 +162,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const args = process.argv.slice(2);
 	const [action = 'check', input, target] = args.filter(arg => !arg.startsWith('--'));
 	const options = args.filter(arg => arg.startsWith('--'));
-	assert(options.every(o => /^--(original|focus|repeat=[1-5])$/.test(o)), 'Unknown evaluation option');
-	const groups = options.filter(o => o === '--original' || o === '--focus');
-	assert(groups.length <= 1, 'Choose one group');
-	const group = groups[0]?.slice(2) ?? 'all';
-	const repeats = Number(options.find(o => o.startsWith('--repeat='))?.split('=')[1] ?? 1);
 	const suites = loadSuites().filter(s => !target || s.name === target);
 	assert(suites.length, 'Unknown skill');
-	const plan = trials(suites, { group, repeats });
+	const plan = trials(suites, selectionOptions(options));
 	assert(plan.length, 'Empty selection');
 	if (action === 'check') {
-		console.log(`${suites.length} skills, ${new Set(plan.map(t => t.task)).size} scenarios, ${plan.length} planned trials. No model invoked.`);
+		console.log(`${new Set(plan.map(t => t.skill)).size} skills, ${new Set(plan.map(t => t.task)).size} scenarios, ${plan.length} planned trials. No model invoked.`);
 	} else if (action === 'score') report(plan, JSON.parse(read(input)));
 	else if (action === 'run' || action === 'resume') {
 		const { recordCodex } = await import('./eval-codex.mjs');
