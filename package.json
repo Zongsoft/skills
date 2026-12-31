@@ -6,23 +6,28 @@
     "node": ">=22.16"
   },
   "scripts": {
-    "sync": "node eng/catalog.mjs sync",
-    "check": "node eng/catalog.mjs check",
-    "build": "node eng/catalog.mjs build",
-    "lock": "node eng/catalog.mjs lock && npm run sync",
-    "release": "node eng/catalog.mjs release",
-    "eval": "node eng/evaluations.mjs",
-    "eval:review": "node eng/eval-review.mjs",
-    "eval:verify": "node eng/eval-artifacts.mjs",
-    "eval:results": "node eng/eval-results.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "accept": "node eng/accept.mjs",
-    "installTest": "node eng/install-test.mjs",
-    "hosts": "node eng/hosts.mjs",
-    "candidate": "node eng/candidate.mjs",
-    "schemas": "node eng/catalog.mjs schemas && npm run sync"
+    "sync": "node eng/build.js sync",
+    "check": "node eng/build.js check",
+    "build": "node eng/build.js",
+    "lock": "node eng/build.js lock && npm run sync",
+    "release": "node eng/build.js release",
+    "eval": "node tests/evaluations/run.js",
+    "eval:review": "node tests/evaluations/review.js review",
+    "eval:verify": "node tests/evaluations/verify.js",
+    "eval:results": "node tests/evaluations/review.js results",
+    "accept:delivery": "node tests/accept.js delivery",
+    "test": "node --test tests/sources.test.js",
+    "test:eval": "node --test tests/evaluations.test.js",
+    "test:integration": "node --test tests/tasks.test.js",
+    "accept": "node tests/accept.js",
+    "installTest": "node tests/install.js",
+    "hosts": "node tests/accept.js hosts",
+    "candidate": "node eng/build.js candidate",
+    "sources": "node eng/build.js sources",
+    "schemas": "node eng/build.js schemas && npm run sync"
   },
   "devDependencies": {
+    "fflate": "0.8.4",
     "yaml": "2.9.1"
   }
 }

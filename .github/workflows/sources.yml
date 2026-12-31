@@ -24,16 +24,17 @@ jobs:
         with:
           node-version: '24'
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: inputs.candidate
         with:
           dotnet-version: '11.0.x'
       - run: npm ci --ignore-scripts
         working-directory: skills
-      - name: Check framework schemas
+      - name: Verify pinned packages and check for new documentation excerpts
         if: "!inputs.candidate"
         working-directory: skills
         run: |
-          npm run schemas
-          npm run check
+          npm run lock
+          npm run sources
           npm test
           git diff --stat -- sources.json
           git diff --exit-code --quiet -- sources.json

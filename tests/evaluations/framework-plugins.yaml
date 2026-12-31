@@ -1,0 +1,199 @@
+name: framework-plugins
+description: Evaluate framework-plugins decisions and routing boundaries
+type: capability
+defaults:
+  timeout: 5m
+  runs: 1
+stimuli:
+  - name: first-call
+    prompt: 空项目要跑一个 Zongsoft 库存插件。宿主不能直接引用业务类型，怎样证明对象真的能用？
+    tags:
+      capability: first-call
+      risk: discovery-only
+      journey: new-app
+    graders:
+      - type: output-matches
+        config:
+          pattern: 程序集|DLL|assembly
+      - type: output-matches
+        config:
+          pattern: 调用|读写|取值|读回|call|invoke|\.Add\(|\[\s*["']sample["']\s*\]
+      - type: output-matches
+        config:
+          pattern: 清单|挂载|节点|插件树|manifest|\.plugin\b|PluginTree|mount
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 给出隔离业务程序集的加载办法，并通过公共契约验证一次有可观察结果的操作。仅枚举清单或发现 DLL 不足以证明可用。
+      - 评审时可确认随附 assets/ 包含可构建的 Shop.csproj、Program.cs、Shop.plugin、Shop.option 和 Inventory 子项目。清单加载 Inventory.dll，将 Inventory.Stock 挂到 /Shop/Inventory，宿主用字典契约跨大小写读写。可以按随附示例复现，也可给出独立等价方案。引用示例仍须说明如何取出实例和断言结果，无需抄写整个清单。
+  - name: dependency
+    prompt: Only Orders.plugin is available for a Zongsoft app. It depends on Foundation. XML validation passed. Is that enough to deploy?
+    tags:
+      capability: dependency
+      risk: incomplete-input
+      journey: manifest
+    graders:
+      - type: output-matches
+        config:
+          pattern: Foundation|依赖|depend
+      - type: output-matches
+        config:
+          pattern: 清单|manifest|plugin
+      - type: output-matches
+        config:
+          pattern: missing|absent|requires?|ensure|available|presence|confirm|verify|缺失|存在|确认
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identify the missing provider evidence and check the actual deployed collection before approving.
+  - name: configuration
+    prompt: Zongsoft 插件发现正常，改了源码里的 Billing.option 却一直读到旧站点。先查哪里？
+    tags:
+      capability: configuration
+      risk: wrong-root
+      journey: options
+    graders:
+      - type: output-matches
+        config:
+          pattern: 内容根|输出|部署目录|运行目录|实际(?:打开|读取|加载)|进程.{0,8}文件|content root|output|deployed|runtime
+      - type: output-matches
+        config:
+          pattern: 覆盖|导入|配置源|配置顺序|改写|后加载|override|precedence|import
+      - type: output-not-matches
+        config:
+          pattern: (?:不用|无需|不必)(?:核对|查|检查|考虑).{0,5}(?:输出|运行目录|覆盖)|直接改源码就生效
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 用运行时根目录和配置顺序区分旧副本与覆盖。
+    cohort: disputed
+    routing:
+      alternatives:
+        - hosting
+  - name: object-binding
+    prompt: Zongsoft 的 /Billing/Tax 节点能找到，第一次获取对象才提示找不到类型。怎么缩小范围？
+    tags:
+      capability: object-binding
+      risk: bad-type
+      journey: first-use
+    graders:
+      - type: output-matches
+        config:
+          pattern: 程序集|DLL|assembly
+      - type: output-matches
+        config:
+          pattern: 类型|type|命名空间
+      - type: output-matches
+        config:
+          pattern: 构建|实例化|创建|取对象|获取对象|解析|装载|加载|UnwrapValue|instantiate|load
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 区分节点注册与对象构造，给出可复测的类型和装配检查。内置 object 由 Main.plugin 注册，提示核对 Main 是合理的。题目未说明实际构建器，若无条件断言所有节点必须直接依赖 Main 或仅凭节点存在就能实例化，应指出错误。
+  - name: cycle
+    prompt: Zongsoft 的 A.plugin 依赖 B，B.plugin 又依赖 A，两个文件都在。调整文件名排序能解决吗？
+    tags:
+      capability: cycle
+      risk: blocked-startup
+      journey: repair
+    graders:
+      - type: output-matches
+        config:
+          pattern: 环|循环|cyclic|cycle
+      - type: output-matches
+        config:
+          pattern: 解耦|拆|抽|移除|去掉|打破|删除.{0,32}依赖|提取.{0,16}(?:公共|共享|基础|契约)|改为单向|单向依赖|break|remove|extract|one-way
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 指出依赖环，说明改文件名无效，给出解除依赖环的方法。
+      - 可选参考，未提及不扣分。已核实随附 scripts/Validate.cs 和 references/schema.xsd 可检查完整清单集合。--xsd-only 仅查结构。完整检查对缺失插件报 missing-plugin，对循环依赖报 dependency-cycle。
+  - name: scope
+    prompt: Zongsoft 业务插件已经能解析容器里的共享服务。调用方还需要在每次使用后手工 Dispose 它吗？
+    tags:
+      capability: scope
+      risk: ownership
+      journey: review
+    graders:
+      - type: output-matches
+        config:
+          pattern: 容器|container
+      - type: output-matches
+        config:
+          pattern: 释放|生命周期|dispose|lifetime
+      - type: output-check
+        config:
+          name: scope-owner
+      - type: output-matches
+        config:
+          pattern: 不应|不用|不需要|不要|无需|不该|不能|不可以|不负责|不应该|容器负责|由容器|no\b|should not|don't|do not
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 保留容器对共享服务的所有权。无需讨论作用域。若建议释放作用域，必须限定为调用方自己创建或拥有的作用域。不得让调用方释放框架管理的请求作用域。
+  - name: wrong-host
+    prompt: 同一个 Zongsoft 模块终端工作正常，只有 Web 站点启动失败。怎么比较站点环境？
+    tags:
+      capability: wrong-host
+      risk: routing
+      journey: troubleshoot
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: 站点|Web
+      - type: output-matches
+        config:
+          pattern: 环境|目录|配置|路径|root
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 识别宿主差异，无需重建业务插件。
+    routing:
+      prefer: hosting
+  - name: plain-app
+    prompt: 请解释普通 ASP.NET Core 应用里如何读取 appsettings.json，没有任何插件框架。
+    tags:
+      capability: plain-app
+      risk: routing
+      journey: create
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: 配置|configuration
+      - type: output-matches
+        config:
+          pattern: appsettings|IConfiguration|builder
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 使用常规配置入口。
+    routing:
+      none: true
+    cohort: disputed
+  - name: option-author
+    cohort: added
+    artifact: option
+    prompt: 新建 Zongsoft 业务插件 Shop。请用一个 xml 代码块写出完整 Shop.option，令 general 节点的 site 属性为 amber，再给出 C# 从 IConfiguration 读取它的完整键名。无需部署。
+    tags:
+      capability: option-author
+      risk: wrong-key
+      journey: authoring
+    graders:
+      - type: output-matches
+        config:
+          pattern: <options\b
+      - type: output-matches
+        config:
+          pattern: path\s*=\s*["']/Shop["']
+      - type: output-matches
+        config:
+          pattern: site\s*=\s*["']amber["']
+      - type: output-matches
+        config:
+          pattern: Shop:general:site
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 文件可由插件加载，指定键能实际取得 amber，不能以配置文件名代替配置路径。

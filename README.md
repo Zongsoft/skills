@@ -2,24 +2,20 @@
 
 [简体中文](README.zh-Hans.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
-Build and troubleshoot a Zongsoft application from its business repository. The Codex marketplace bundles examples, checks and guidance for published packages. Keep your own SDK, project dependencies and tool versions. No framework or tooling checkout is needed.
+Install the `zongsoft` plugin once to get five skills for your business repository. Use your .NET SDK, the packages your project resolves and published .NET tools. You can work without checking out the framework or tool repositories.
 
-## Try the local preview
+## Install the plugin
 
-Use a Codex CLI with `codex plugin add`. Run the following command in the team’s complete marketplace directory with PowerShell 7 and keep that directory as the local marketplace. From a source checkout, run `npm ci --ignore-scripts` followed by `npm run build` and then `./eng/install.ps1 -Source ./artifacts/build`.
+Choose one way to add the Zongsoft marketplace. If you already have it, go straight to installing the plugin.
 
-```powershell
-./install.ps1 -Source .
-```
+- **Local preview**. Run `codex plugin marketplace add .` in the complete marketplace directory supplied by your team. Keep that directory in place.
+- **From source**. In the repository root, run `npm ci --ignore-scripts`, then `npm run build`, then `codex plugin marketplace add ./artifacts/build`.
+- **Git marketplace**. Once the team publishes the distribution branches, run `codex plugin marketplace add Zongsoft/skills --ref stable`. Replace `stable` with `preview` for a preview or with a published tag to pin a version.
 
-The installer defaults to every plugin in the selected marketplace index. For a subset, use `./install.ps1 -Source . -Plugin zongsoft,zongsoft-hosting`. For a Git source, it reads the index Codex checked out for the selected branch or tag.
-
-You can also install plugins directly with the CLI from the marketplace directory.
+In the Codex plugin directory, select the Zongsoft Agent Skills marketplace and install `zongsoft`. You can also install it and check the result from the CLI.
 
 ```sh
-codex plugin marketplace add .
 codex plugin add zongsoft@zongsoft-agent-skills
-codex plugin add zongsoft-hosting@zongsoft-agent-skills
 codex plugin list --marketplace zongsoft-agent-skills
 ```
 
@@ -27,21 +23,25 @@ Start a new chat in the business repository and try this task.
 
 > Use the installed hosting skill to render two sites in a temporary directory. Check that changing one leaves the other intact. Show how to trace a missing variable without starting any service.
 
-| Plugin | Skill | Use it for |
-| --- | --- | --- |
-| zongsoft | [build-zongsoft-app](skills/build-zongsoft-app/SKILL.md) | Bootstrap a host and load a business assembly, .plugin and .option |
-| zongsoft-data | [model-zongsoft-data](skills/model-zongsoft-data/SKILL.md) | Check .mapping keys and data service projections |
-| zongsoft-hosting | [configure-zongsoft-host](skills/configure-zongsoft-host/SKILL.md) | Select a host, isolate sites, trace configuration and telemetry |
-| zongsoft-tools | [deploy-zongsoft](skills/deploy-zongsoft/SKILL.md) | Preview .deploy and identify package and migration tools |
-| zongsoft-guidelines | [check-zongsoft-style](skills/check-zongsoft-style/SKILL.md) | Reproduce ZS diagnostics and check IDE0049 |
+To request a skill explicitly, type its installed name with `$`, for example `$zongsoft-hosting`.
 
-Each skill ships once. `zongsoft` covers application and plugin authoring. Install specialists alongside it as needed. A Codex skill guides a task. A Zongsoft business plugin runs in the host. Native Codex agent definitions in `.codex/agents/*.toml` are managed separately.
+| Installed skill | Use it for |
+| --- | --- |
+| [zongsoft-framework-plugins](skills/framework-plugins/SKILL.md) | Bootstrap a host and load a business assembly, .plugin and .option |
+| [zongsoft-framework-data](skills/framework-data/SKILL.md) | Check .mapping keys and data service projections |
+| [zongsoft-hosting](skills/hosting/SKILL.md) | Select a host, isolate sites, trace configuration and telemetry |
+| [zongsoft-tools](skills/tools/SKILL.md) | Preview .deploy and identify package and migration tools |
+| [zongsoft-guidelines](skills/guidelines/SKILL.md) | Reproduce ZS diagnostics and check IDE0049 |
 
-The [source manifest](sources.json) pins the public Framework revision, paths and hashes. The build downloads the schemas from GitHub and verifies them before copying them into the marketplace. Installed plugins can check XML offline. Use the schema bundled with the corresponding skill. Mixing manifest and mapping schemas produces `schema-mismatch`. See [Contributing](CONTRIBUTING.md) for the repository layout and update commands.
+Each skill has its own instructions, examples and activation criteria. Zongsoft business plugins run inside the application host. Native Codex agent definitions live separately in `.codex/agents/*.toml`.
+
+The build downloads the `Zongsoft.Data` and `Zongsoft.Plugins` packages pinned in [versions.json](versions.json) from nuget.org. It checks the hashes of both packages and their XML schemas. The [source manifest](sources.json) separately pins documentation from `framework`, `hosting`, `tools` and `guidelines`. Installed skills can check XML and look up mappings, plugin and host behavior, tool options and diagnostic rules offline. If your project resolves a different version, validate against the schema in that package. Mixing plugin and mapping schemas produces `schema-mismatch`. See [Contributing](CONTRIBUTING.md) for details.
 
 ## Version and update policy
 
-The local preview is independent of remote availability. Once your team publishes the built marketplace to a reviewed Git channel, register it from a fresh profile with `codex plugin marketplace add Zongsoft/skills --ref stable` or select `preview`. For reproducibility select a published release tag. Install selected plugins as above. To refresh a tracking branch, run the commands below and start a new chat. For a local marketplace, register the replacement directory and reinstall from it.
+If you tried the earlier five-plugin preview, disable the old specialist plugins before installing `zongsoft`.
+
+If you track a Git branch, run the following commands to update the marketplace and check the installation. Start a new chat after updating.
 
 ```sh
 codex plugin marketplace upgrade zongsoft-agent-skills

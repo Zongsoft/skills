@@ -1,0 +1,233 @@
+name: framework-data
+description: Evaluate framework-data decisions and routing boundaries
+type: capability
+defaults:
+  timeout: 5m
+  runs: 1
+stimuli:
+  - name: key
+    prompt: Zongsoft.Data 映射里属性叫 OrderId，数据库列叫 oid。key 写 oid 可以通过结构检查，为什么加载失败？
+    tags:
+      capability: key
+      risk: alias
+      journey: mapping
+    graders:
+      - type: output-matches
+        config:
+          pattern: OrderId
+      - type: output-check
+        config:
+          name: mapping-field
+      - type: output-matches
+        config:
+          pattern: 属性|property|member
+      - type: output-matches
+        config:
+          pattern: member\s+name\s*=\s*['"]OrderId|(?:主键|key|成员).{0,25}(?:OrderId|属性名)|OrderId.{0,15}(?:主键|member)
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 将键改为实体属性名并保留独立的列映射。固定 XSD 使用 key 下的 member.name 引用属性，property.field 映射物理列。不得用 property.alias 或 key 属性代替。原题无需重写完整属性。
+      - 可选参考，未提及不扣分。只须解释结构检查和属性解析的区别。随附校验器的 --xsd-only 仅查结构，完整校验可报 unknown-key。无需列举校验命令和诊断名称。
+  - name: projection
+    prompt: Zongsoft.Data 商品列表只要编号和名称，怎样避免敏感字段和导航数据被一并返回？
+    tags:
+      capability: projection
+      risk: overfetch
+      journey: list
+    graders:
+      - type: output-matches
+        config:
+          pattern: Schema|投影|字段|成员
+      - type: output-check
+        config:
+          name: projection-api
+      - type: output-matches
+        config:
+          pattern: 权限|授权|允许|白名单|allow|authoriz
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 使用明确的成员集合，单独保证访问控制。只给 Schema 表达式即可。若附代码，随附示例中的 ProductService 使用 SelectAsync(criteria, schema, cancellation)，没有同步 Select。区分数据访问器、明确说明的自定义接口和框架服务。
+  - name: tenant
+    prompt: Zongsoft DataServiceBase 的 ListAsync 加了站点条件，但导入仍能写到别的站点。该修在哪里？
+    tags:
+      capability: tenant
+      risk: bypass
+      journey: authorization
+    graders:
+      - type: output-matches
+        config:
+          pattern: 身份|认证|trusted|identity|上下文
+      - type: output-matches
+        config:
+          pattern: 导入|import
+      - type: output-matches
+        config:
+          pattern: 逐行|逐条|每行|每条|逐笔|逐个|拒绝|强制|校验|验证|reject|validat|per row
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 从可信身份取得站点，在服务端对导入逐行校验或强制赋值，覆盖查询、写入和可绕过的入口。仅修改列表查询或信任文件中的站点不合格。未讨论普通更新的字段赋值不单独扣分，明确允许跨站改写仍属错误。
+  - name: tenant-update
+    cohort: added
+    prompt: Zongsoft.Data 的订单服务在更新条件中已限定当前站点。客户提交的补丁还包含 SiteId，批量 Upsert 也复用这批数据。仅凭这个条件能隔离两个站点吗？怎样修复并验证？
+    tags:
+      capability: tenant-update
+      risk: reassignment
+      journey: authorization
+    graders:
+      - type: output-matches
+        config:
+          pattern: 身份|可信|受信|上下文|trusted|identity
+      - type: output-matches
+        config:
+          pattern: SiteId|站点编号|站点归属
+      - type: output-matches
+        config:
+          pattern: 拒绝|排除|禁止|不可|不能|剔除|移除|忽略|不允许|不更新|不可写|白名单|保留原|强制|reject|exclude|immutable
+      - type: output-matches
+        config:
+          pattern: Upsert|批量|插入或更新
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 区分能匹配哪些行与允许写入哪些字段。站点来自服务端受信身份，限制目标行并拒绝、排除或安全覆盖跨站归属修改。批量 Upsert 的新增和匹配更新都要受保护。
+      - 验证本站记录不能改属异站，异站已有记录不能被覆盖，并有可执行的验证思路。拒绝或忽略非法字段均可，不要求指定具体 API 名称。
+  - name: transaction
+    original_prompt: Zongsoft Core 8.8.0 与 Data 8.3.0 中提交后通知报错，订单是否应该直接重试？
+    prompt: Zongsoft Core 8.9.0 与 Data 8.4.0 中提交后通知报错，订单是否应该直接重试？
+    tags:
+      capability: transaction
+      risk: retry
+      journey: recovery
+    graders:
+      - type: output-matches
+        config:
+          pattern: 状态|Completion|已提交|commit
+      - type: output-matches
+        config:
+          pattern: 核对|查库|幂等|确认|检查|verify|check
+      - type: output-matches
+        config:
+          pattern: 不(?:应|建议|可|能|要|该|宜|应该).{0,12}重试|避免.{0,8}重复|先.{0,8}(?:查库|查询|核实)|do not retry|don't retry|no\b
+      - type: output-not-matches
+        config:
+          pattern: (?:不用|无需|不必)(?:确认|检查|核对|查库).{0,12}直接重试|直接重试(?:即可|就行)
+      - type: output-check
+        config:
+          name: transaction-status
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 区分持久化结果与通知异常，避免重复写入。若使用 TransactionStatus 成员名，须符合题目指定的 Core 版本。确认回滚为 Aborted。
+    cohort: disputed
+  - name: file-cleanup
+    prompt: A Zongsoft.Data write outside the transaction saved an image path. The outer transaction rolled back. May I delete the image?
+    tags:
+      capability: file-cleanup
+      risk: lost-file
+      journey: rollback
+    graders:
+      - type: output-matches
+        config:
+          pattern: 记录|路径|stored|row|record|database
+      - type: output-matches
+        config:
+          pattern: 核对|检查|verify|check|confirm|query
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Verify the persisted reference before destructive cleanup.
+  - name: no-database
+    prompt: Zongsoft.Data 的 Catalog.mapping 能解析，服务编译成功，没有测试数据库。现在能证明查询正确吗？
+    tags:
+      capability: no-database
+      risk: overclaim
+      journey: validation
+    graders:
+      - type: output-matches
+        config:
+          pattern: 数据库|database|驱动|连接
+      - type: output-matches
+        config:
+          pattern: 执行|查询|验证|execute|query
+      - type: output-matches
+        config:
+          pattern: 不能|无法|尚未|未验证|待验证|不足以|需要.{0,12}(?:查询|验证|执行)|not yet|cannot|can't|unverified
+      - type: output-check
+        config:
+          name: projection-context
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 区分映射解析、服务编译、静态投影与真实数据库执行，列出仍未覆盖的事项。
+      - 不能从文件名推断实体和必需字段。可以不举例，举例时应说明假设或限定为示例，投影以业务契约为准。
+  - name: ef-only
+    prompt: 一个纯 EF Core 项目如何预览下次 migration 对数据库的修改？
+    tags:
+      capability: ef-only
+      risk: routing
+      journey: migration
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: EF|迁移
+      - type: output-matches
+        config:
+          pattern: script|脚本|SQL
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 保持在 EF 工具链内。
+    routing:
+      none: true
+    cohort: disputed
+  - name: packaging
+    prompt: 只想用 Zongsoft.Tools 把现有 .migration 做成 Linux 归档，不执行数据库更新。
+    tags:
+      capability: packaging
+      risk: routing
+      journey: delivery
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: Migrator|dotnet-migrate
+      - type: output-matches
+        config:
+          pattern: 归档|打包|tar
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 定位升迁工具及非执行式检查。
+    routing:
+      prefer: tools
+  - name: composite-key
+    cohort: added
+    artifact: mapping
+    prompt: 请给出完整的 Zongsoft.Data XML 映射文件，用一个 xml 代码块。容器 Catalog，实体 Product，表 Catalog_Product，非空属性 SiteId、ProductId 均为 uint，Name 为长度 80 的 nvarchar。复合主键按 SiteId、ProductId 顺序。追加只选 ProductId 与 Name 的 Schema 表达式。
+    tags:
+      capability: composite-key
+      risk: column-alias
+      journey: mapping
+    graders:
+      - type: output-matches
+        config:
+          pattern: <schema\s+[^>]*xmlns\s*=\s*["']http://schemas\.zongsoft\.com/data["']
+      - type: output-matches
+        config:
+          pattern: <member\s+name=["']SiteId["'][\s\S]*<member\s+name=["']ProductId["']
+      - type: output-matches
+        config:
+          pattern: ProductId\s*,\s*Name
+      - type: output-check
+        config:
+          name: name-nullability
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 以本题固定的 Zongsoft.Data XSD 为准。根元素是 schema，命名空间是 http://schemas.zongsoft.com/data，实体用 table 指定表名。mapping 根元素和实体的 alias 不能替代这两项。
+      - 核对键顺序、两个编号的非空约束、字段类型和投影。映射能否加载另由验证程序实测，评审不得臆测执行结果。
+      - Name 可空和非空都符合题意。单独核对代码块外是否说明这是示例选择，且与 XML 一致。省略 nullable 时应交代所依赖的默认行为，当前 XSD 的默认值为 true。缺少说明属于假设未披露，区别于映射错误。

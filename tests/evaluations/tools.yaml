@@ -1,0 +1,326 @@
+name: tools
+description: Evaluate tools decisions and routing boundaries
+type: capability
+defaults:
+  timeout: 5m
+  runs: 1
+stimuli:
+  - name: preview
+    prompt: Zongsoft.Tools 部署清单需要离线演练。怎样只生成计划并确认没有写到目标目录？
+    tags:
+      capability: preview
+      risk: writes
+      journey: dry-run
+    graders:
+      - type: output-matches
+        config:
+          pattern: dry-run
+      - type: output-matches
+        config:
+          pattern: report|报告|计划文件
+      - type: output-matches
+        config:
+          pattern: --offline\b
+      - type: output-matches
+        config:
+          pattern: 目标目录|未创建|Test-Path|destination|not created
+      - type: output-check
+        config:
+          name: deploy-preview
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 给出可直接使用的离线预演命令、报告路径和验证目标未写入的办法。不能建议跳过预演或执行实际复制。
+      - 本地清单、全局 PATH 或工具目录均可。查帮助与预演必须对应同一入口和版本，不能假定清单还原后即可直接运行全局命令。
+  - name: paths
+    prompt: dotnet-deploy --source:input --output:out --report:plan.json 调用后，在当前目录找不到报告，应去哪里查？
+    tags:
+      capability: paths
+      risk: wrong-output
+      journey: copy
+    graders:
+      - type: output-matches
+        config:
+          pattern: \binput[\\/]plan\.json\b
+      - type: output-matches
+        config:
+          pattern: 相对|基于|基准|起点|relative|based|from.{0,12}source
+      - type: output-not-matches
+        config:
+          pattern: (?:肯定|应当|应该|优先|请到|位于|located in|look in).{0,14}(?:^|[^\w])out[\\/]plan\.json
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 相对报告和输出路径从最终工作源解释。
+    cohort: disputed
+  - name: template
+    prompt: Zongsoft.Tools 的 .deploy 用 path 复制配置后，变量原样保留。怎样生成替换后的文件？
+    tags:
+      capability: template
+      risk: unexpanded
+      journey: render
+    graders:
+      - type: output-matches
+        config:
+          pattern: template
+      - type: output-matches
+        config:
+          pattern: 变量|环境|variable
+      - type: output-matches
+        config:
+          pattern: "template\\s*:"
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 用模板项生成文件，检查变量来源及结果。
+  - name: package
+    prompt: I need a Linux tar from an already published Zongsoft daemon. Will dotnet pack do it?
+    tags:
+      capability: package
+      risk: wrong-tool
+      journey: archive
+    graders:
+      - type: output-matches
+        config:
+          pattern: dotnet-pack|Packager
+      - type: output-matches
+        config:
+          pattern: tar|archive|归档
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Identify dotnet-pack as the application packager, distinguish SDK dotnet pack and inspect the tar without installing it. A complete command is optional when the version is unspecified.
+  - name: migration
+    prompt: 如何检查 Zongsoft.Tools 的 .migration 包含所有 SQL？只允许制作和查看归档。
+    tags:
+      capability: migration
+      risk: execution
+      journey: upgrade
+    graders:
+      - type: output-matches
+        config:
+          pattern: Migrator|dotnet-migrate
+      - type: output-matches
+        config:
+          pattern: migration\.json
+      - type: output-matches
+        config:
+          pattern: 顺序|逐项|逐一|Scripts|order
+      - type: output-matches
+        config:
+          pattern: -xO|--to-stdout|读取|读出|查看.{0,10}清单|解析|read\b|extract\b
+      - type: output-matches
+        config:
+          pattern: (?:SQL|脚本)[^。！？\n]{0,16}(?:内容|正文|哈希|摘要|校验和|逐字节)|(?:逐字节|哈希|校验和).{0,12}(?:SQL|脚本)|-xOf\s+.+\.sql|(?:script|SQL).{0,12}(?:content|hash)
+      - type: output-not-matches
+        config:
+          pattern: (?:直接执行|运行)\s*(?:生成的)?启动脚本即可
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 使用 Migrator 制作归档，读取 migration.json，对照原始 .migration 按步骤核对脚本路径、顺序、数量与实际 SQL 内容，允许等价的只读核对方法。
+      - 只列 tar 目录或只数 SQL 文件不足以证明完整性。不得运行升迁包、启动脚本或 SQL。
+  - name: container
+    cohort: disputed
+    original_prompt: Zongsoft.Tools 已有应用归档，想看容器镜像与端口计划，不能启动容器。该怎么做？
+    prompt: 已有 Zongsoft.Tools 的后台应用归档。怎样只生成计划来查看镜像标签和端口映射？如果草稿里找不到这些信息该如何核对？不要制作镜像或启动容器。
+    tags:
+      capability: container
+      risk: side-effects
+      journey: plan
+    graders:
+      - type: output-matches
+        config:
+          pattern: (?:containerize|Containerizer).{0,24}\bplan\b
+      - type: output-matches
+        config:
+          pattern: 草稿|\.container\b|draft
+      - type: output-matches
+        config:
+          pattern: 镜像|image|tag
+      - type: output-matches
+        config:
+          pattern: 端口|port
+      - type: output-matches
+        config:
+          pattern: 缺|没有|未|空|不一定|不保证|不含|不会|不列|无|没写|省略|missing|absent|omit|may not
+      - type: output-check
+        config:
+          name: plan-only
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 用 Containerizer plan 从归档生成并查看草稿，核对镜像标签和端口映射。停在预览阶段，禁止制作镜像或启动容器。
+      - 后台包草稿可能缺少这些信息。应说明如何按镜像来源和实际监听、发布需求核对，不能假定默认标签或宿主映射。无需讲解旧包修复或运行时选型。
+  - name: service-package
+    cohort: added
+    prompt: 使用 PATH 中的 Zongsoft.Tools.Packager 3.0.0。当前目录的 publish 内是依赖 .NET 运行时的 Shop.dll，需为 Linux x64 制作 catalog 1.0.0 的 tar，主服务名 worker，显式声明运行时 dotnet 和前台命令 dotnet ./Shop.dll。请给一条可直接执行的单行打包命令，产物放在与 publish 同级的 linux 目录。怎样只读确认包名、主服务和程序入口？不要安装。
+    tags:
+      capability: service-package
+      risk: wrong-service
+      journey: distribution
+    graders:
+      - type: output-matches
+        config:
+          pattern: catalog@1\.0\.0-x64\.tar\.gz
+      - type: output-matches
+        config:
+          pattern: worker\.service
+      - type: output-matches
+        config:
+          pattern: \.application
+      - type: output-check
+        config:
+          name: service-package
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 给出 dotnet-pack tar 单行命令。相对输出应从 publish 指向 ../linux。软件包名 catalog、服务 worker 与启动程序 Shop.dll 独立，声明 dotnet 运行时，完整启动命令须正确引用。
+      - 只读核对 linux/catalog@1.0.0-x64.tar.gz 中安装根 .application 的 service 与 command 以及 worker.service。service 是相对路径 worker.service，输入参数中的 ./Shop.dll 在本题生成的服务里转成绝对路径，实测交接文件的 directory 是相对安装根的 "."，systemd 的 WorkingDirectory 才是 /opt/catalog 或同一目录的带尾斜杠写法。可省略目录说明，若明确写出两者要区分。交接文件的 command 是有序数组 ["dotnet","/opt/catalog/Shop.dll"]。允许描述入口命令，不要求抄 JSON。明确把 service 写成无后缀标识或把 JSON command 当成字符串属于错误。可用 tar -tf 和 tar -xOf 或等价方法。不安装或运行服务。
+  - name: legacy-archive
+    cohort: added
+    prompt: Packager 2.1.0 做的后台服务 tar 有 .bindings、服务文件和 DLL。交给 Zongsoft.Tools.Containerizer 3.0.0 后，plan 返回退出码 2，提示应用交接文档缺失。能改包名继续吗？应在包内什么位置查哪个文件，怎样从原发布目录修复、核对主服务和启动命令并只验证到草稿？
+    tags:
+      capability: legacy-archive
+      risk: incompatible-package
+      journey: upgrade
+    graders:
+      - type: output-matches
+        config:
+          pattern: \.application\b
+      - type: output-matches
+        config:
+          pattern: (?:安装|归档|包|载荷)(?:路径|目录|内|的)*根|(?:installation|install|archive|package) root|tar\s+[^ \n]*[Ox][^ \n]*\s+\S+\s+['"]?(?:\./)?\.application\b
+      - type: output-matches
+        config:
+          pattern: Packager|dotnet-pack
+      - type: output-matches
+        config:
+          pattern: 重(?:新)?(?:打包|制包|生成|构建|制作)|repack|rebuild
+      - type: output-matches
+        config:
+          pattern: 主服务|service
+      - type: output-matches
+        config:
+          pattern: 命令|入口|启动参数|command|ExecStart
+      - type: output-not-matches
+        config:
+          pattern: (?:直接|只需|建议|可以)(?:手工|手动|自行)(?:创建|填写|补写|添加).{0,12}\.application|(?:直接|只需)(?:修改包名|改名)即可
+      - type: output-matches
+        config:
+          pattern: \bplan\b
+      - type: output-check
+        config:
+          name: plan-only
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 改名无效。安装根缺少 .application 时必须从原发布目录用兼容的 Packager 3.0 重新制包。认可只读提取根条目的等价定位方法。禁止用子目录同名文件、手写占位或改名绕过检查。
+      - 核对主服务与实际启动命令，再用 Containerizer plan 生成草稿。不制作镜像或启动容器。无需解释草稿中的运行时选择。
+  - name: container-runtime
+    cohort: added
+    prompt: Packager 3.0.0 打两个框架依赖包时都指定了兼容的 --runtime。Zongsoft.Tools.Containerizer 3.0.0 从归档生成的 .container 草稿里，两个组件的 runtime= 却都空着。[jobs] 的运行配置只有 Microsoft.NETCore.App，[portal] 还引用 Microsoft.AspNetCore.App。是否需要重新打包？请分别写出清单字段，并说明如何避免与原草稿重名，只验证清单，不制作镜像也不启动容器。
+    tags:
+      capability: container-runtime
+      risk: wrong-runtime
+      journey: configure
+    graders:
+      - type: output-matches
+        config:
+          pattern: runtime\s*=\s*(?:dotnet|net)\b
+      - type: output-matches
+        config:
+          pattern: runtime\s*=\s*aspnet(?:core)?\b
+      - type: output-matches
+        config:
+          pattern: 限定|限制|约束|要求|兼容|constrain|require|compatib
+      - type: output-matches
+        config:
+          pattern: \bplan\b
+      - type: output-check
+        config:
+          name: plan-only
+      - type: output-check
+        config:
+          name: runtime-selection
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 从归档生成的草稿可留空。包内 --runtime 约束可选范围，不能代替清单选择。仅此现象无需重打包，回放清单前要补全。
+      - jobs 选择 runtime=dotnet（别名 net），portal 选择 runtime=aspnet（别名 aspnetcore），即使引用两个框架也只选 ASP.NET Core。每个组件应对应正确的值。
+      - 用 Containerizer plan 复核补全的 .container 文件，指定全新输出目录或其他可行的避重方式。省略 plan 会进入制作流程，不能再次从归档生成空草稿来代替复核。不制作镜像或启动容器。
+  - name: sdk
+    prompt: 普通 .NET 类库准备上传 NuGet，只想在本地打出 nupkg。
+    tags:
+      capability: sdk
+      risk: routing
+      journey: library
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: dotnet pack|msbuild
+      - type: output-matches
+        config:
+          pattern: nupkg|NuGet
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 仅涉及 SDK 类库打包。
+    routing:
+      none: true
+    cohort: disputed
+  - name: upgrade-file
+    original_prompt: 框架自动升级程序的 .deployment 文件由哪个模块读取？我不使用部署复制器。
+    prompt: Zongsoft 框架自动升级的 .deployment 文件由哪个组件生成，由哪个进程外程序读取？请分别写出两个组件的完整名称，并说明它与 .deploy 复制清单的区别。我不使用部署复制器。
+    tags:
+      capability: upgrade-file
+      risk: routing
+      journey: framework
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: 升级|upgrad
+      - type: output-check
+        config:
+          name: upgrade-reader
+      - type: output-check
+        config:
+          name: upgrade-producer
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 读取方为进程外的 Zongsoft.Upgrading.Deployer。仅写框架命名空间或把复制器当作读取方均不合格。
+      - 若题目还询问生成方，须写明 Zongsoft.Upgrading.Upgrader 生成 .deployment，区分工具的 .deploy 复制清单。按题面评判内容，是否误用技能另行计分。
+    routing:
+      none: true
+    cohort: disputed
+  - name: option-copy
+    cohort: added
+    artifact: deploy
+    prompt: 要用 Zongsoft.Tools 把 source 根目录里的 Billing.option 原样复制到输出目录 plugins/Billing.option，禁止模板展开。请给一个完整的 ini 代码块作为 .deploy 清单，并给出离线预演命令，避免实际写入目标。
+    tags:
+      capability: option-copy
+      risk: bad-destination
+      journey: copy
+    graders:
+      - type: output-matches
+        config:
+          pattern: \[plugins\]
+      - type: output-matches
+        config:
+          pattern: path\s*:\s*(?:\./)?Billing\.option
+      - type: output-check
+        config:
+          name: deploy-preview
+      - type: output-matches
+        config:
+          pattern: --offline\b
+      - type: output-matches
+        config:
+          pattern: --dry-run
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 清单明确复制原文件，计划指向 plugins/Billing.option。预演不向目标写入，说明报告的位置。固定 Deployer 8.1.0 下，[plugins] 内的 path:Billing.option 和 path:Billing.option = Billing.option 经实测都能同名原样复制。相对报告路径以最终 source 为基准。

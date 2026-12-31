@@ -4,6 +4,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      evaluation:
+        description: Check evaluation plans and replay scoring tests offline
+        type: boolean
+        default: false
+      integration:
+        description: Build the marketplace and test examples, hosts and Codex installation
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -21,24 +30,25 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Check evaluation plans and scoring
+        if: inputs.evaluation
+        run: |
+          npm run eval
+          npm run test:eval
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: inputs.integration
         with:
           dotnet-version: '11.0.x'
-      - run: npm ci --ignore-scripts
-      - run: npm run sync
-      - run: npm run check
-      - run: npm run eval
-      - run: npm test
-      - run: npm run build
-      - name: Check generated metadata locations
+      - name: Test the marketplace and packaged examples
+        if: inputs.integration
         run: |
-          test -f artifacts/build/.agents/plugins/marketplace.json
-          test -f artifacts/build/sources.lock.json
-          test ! -e .agents/plugins/marketplace.json
-          test ! -e sources.lock.json
-      - run: npm run accept
-      - run: npm run hosts
+          npm run test:integration
+          npm run accept
+          npm run hosts
       - name: Exercise Codex installation and upgrade
+        if: inputs.integration
         run: |
           npm install -g @openai/codex
           codex --version

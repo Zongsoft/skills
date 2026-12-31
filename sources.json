@@ -1,45 +1,134 @@
 {
   "marketplace": "zongsoft-agent-skills",
-  "frameworkCommit": "a6432f2d69ac3d80f625eaf0405b19eaa07e1cfa",
+  "description": "Build Zongsoft plugins, model data, configure hosts, use .NET tools and check coding guidelines. 开发业务插件、管理数据、配置宿主、使用工具和检查代码规范。",
+  "commits": {
+    "framework": "cb65c8bf7f3d6a3afdb4bf5204ceb320daeb2c54",
+    "hosting": "f4c78202215618a6adfbabcf5bb7991810a9b5e8",
+    "tools": "89ffeb808f9e436175dbc26707fc2f515e86052f",
+    "guidelines": "6bf824365e79d692f7743a0e6dfa20bb751bcde4"
+  },
   "notices": {
     "framework": "Copyright (c) 2010-2026 Zongsoft <http://zongsoft.com>",
     "tools": "Copyright (c) 2015-2026 Zongsoft <http://zongsoft.com>",
     "guidelines": "Copyright (c) 2017 Zongsoft <http://zongsoft.com>"
   },
-  "plugins": [
-    {
-      "name": "zongsoft",
+  "skills": {
+    "framework-data": {
       "notice": "framework",
       "schema": {
-        "path": "Zongsoft.Plugins/Zongsoft.Plugins.xsd",
-        "sha256": "579ae12c42053d1a9d2ccc215bed32a025a3ea6a9b05cf1166e60c9f7b827c13"
-      },
-      "shared": {
-        "scripts/Validate.cs": "shared/Validate.cs"
-      }
-    },
-    {
-      "name": "zongsoft-data",
-      "notice": "framework",
-      "schema": {
-        "path": "Zongsoft.Data/Zongsoft.Data.xsd",
+        "package": "Zongsoft.Data",
+        "packageSha256": "5701aa694a64ea93a475228af6cbc033a61ff140f02cc0db276550d16c0c9c06",
         "sha256": "eb2a6f1cd958398e511c65c48a72a2903fba04a4b1b00c6a130ef10f28429d2b"
       },
-      "shared": {
-        "scripts/Validate.cs": "shared/Validate.cs"
+      "references": {
+        "data": {
+          "path": "Zongsoft.Data/SKILL.md",
+          "sections": [
+            "实体",
+            "审查清单",
+            "表达式语法要点"
+          ],
+          "sourceSha256": "ef105c426b2baf1e080b3928b09639d2fdccba596764937628a4a1063d16fb8a",
+          "sha256": "76e4c2b27c5acace734a81bb97b26399537a44896c5b3f0bafb9de87f5750b8a"
+        }
       }
     },
-    {
-      "name": "zongsoft-hosting",
-      "notice": "tools"
+    "framework-plugins": {
+      "notice": "framework",
+      "schema": {
+        "package": "Zongsoft.Plugins",
+        "packageSha256": "c34be8efbdadc417a284d4b6766d31fc0be07dd4ab65f5483ca72eed283a3069",
+        "sha256": "579ae12c42053d1a9d2ccc215bed32a025a3ea6a9b05cf1166e60c9f7b827c13"
+      },
+      "references": {
+        "plugins": {
+          "path": "Zongsoft.Plugins/SKILL.md",
+          "sections": [
+            "易混淆契约"
+          ],
+          "sourceSha256": "b52c6a42e519cd20e779bc7aa3a6ab1250cf8e0e45f1147ef7c8a4c61082427a",
+          "sha256": "6dd18843ec016a14c4f359d98ffb5f7e89fbdb3b6eb1f3bdfa418512832f3197"
+        }
+      }
     },
-    {
-      "name": "zongsoft-tools",
-      "notice": "tools"
+    "guidelines": {
+      "notice": "guidelines",
+      "references": {
+        "diagnostics": {
+          "path": "RULES.zh-Hans.md",
+          "sections": [
+            "ZS1301 · 本地化异常消息",
+            "ZS1304 · 通过生成属性访问资源",
+            "ZS2003 · 语句组之间留空行",
+            "ZS2004 · 方法与属性分段",
+            "ZS2005 · 嵌套控制语句使用花括号",
+            "IDE0009 · 实例成员限定",
+            "IDE0049 · C# 类型关键字",
+            "IDE0055 · 格式",
+            "ZSS0055 · 指令缩进",
+            "ZSS1006 · 私有字段命名例外"
+          ],
+          "sourceSha256": "36f65eea240c8f5ae5f813507d87744fd31ab9381177cb6c21b9cd8eeef87a41",
+          "sha256": "137c09870bf7bc6d9feb8d1784379703adcb2dbe8619d08c7cbe0c64876d6184"
+        }
+      }
     },
-    {
-      "name": "zongsoft-guidelines",
-      "notice": "guidelines"
+    "hosting": {
+      "notice": "tools",
+      "references": {
+        "hosting": {
+          "path": "README.zh-Hans.md",
+          "sections": [
+            "框架兼容性",
+            "本地插件验证与常见启动问题",
+            "部署文件"
+          ],
+          "sourceSha256": "67c2a7e663251d9a9063c930e7347fbe35c7e7fad8a7e5b5e14035ebcf746cc6",
+          "sha256": "fc298ab32c7deff8cbce342b4ac0c16860bb5b426b0c7f8f3d4fb86620e0633d"
+        }
+      }
+    },
+    "tools": {
+      "notice": "tools",
+      "references": {
+        "deployer": {
+          "path": "deployer/README.zh-Hans.md",
+          "sections": [
+            "解析器选项",
+            "命令选项",
+            "最近适配"
+          ],
+          "sourceSha256": "02c11f17e716f110aaf6139ed2f898628a94689958ef0f7db7291696890b9c98",
+          "sha256": "7e5167f4c24a343e2d77efe0e510e6856fd23af74f0c5207ae643f5cbf791c45"
+        },
+        "packager": {
+          "path": "packager/README.zh-Hans.md",
+          "sections": [
+            "服务来源",
+            "运行时与原生运行库要求"
+          ],
+          "sourceSha256": "1557413856d0a4eea0bee316164d20d38dab430d5749a5a48d24fa491eee744d",
+          "sha256": "e8e84394c9d3b3cfd1bd9914f21bab7ff1856cec9bc694fcbcebb8e19e691111"
+        },
+        "containerizer": {
+          "path": "containerizer/README.zh-Hans.md",
+          "sections": [
+            "语法",
+            "升迁"
+          ],
+          "sourceSha256": "fb8820b16afa9de4de7f89232d224c00873f78077bdfa016eac6dcd75a1a370a",
+          "sha256": "f9d2c9938f042f8b349ab9ff266d2b009fcfdcc86bf633f621f16fd03c978f60"
+        },
+        "migrator": {
+          "path": "migrator/README.zh-Hans.md",
+          "sections": [
+            "升迁输入与执行顺序",
+            "SQL 可重复执行与失败重试"
+          ],
+          "sourceSha256": "0ee1aacc132d986f147527f68bbe012dd2203a3480b403fbd2860d05b285fd89",
+          "sha256": "bc3cdc3274ea9034b438ea104e76371a6d9f3f95ba105b41f08c1b09c0ac1375"
+        }
+      }
     }
-  ]
+  }
 }

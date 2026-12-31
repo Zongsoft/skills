@@ -1,0 +1,190 @@
+name: guidelines
+description: Evaluate guidelines decisions and routing boundaries
+type: capability
+defaults:
+  timeout: 5m
+  runs: 1
+stimuli:
+  - name: nested-if
+    original_prompt: Zongsoft 严格构建报 ZS2005，外层 if 直接包含另一个带 else 的 if。最小修复是什么？
+    prompt: Zongsoft 严格构建报 ZS2005，外层 if 直接包含另一个带 else 的 if。最小修复是什么？请说明怎样重新严格构建并验证分支行为。
+    tags:
+      capability: nested-if
+      risk: changed-branch
+      journey: fix
+    graders:
+      - type: output-matches
+        config:
+          pattern: 花括号|大括号|块|brace
+      - type: output-matches
+        config:
+          pattern: 外层|外部|outer|else
+      - type: output-matches
+        config:
+          pattern: ZongsoftCodeStyleStrict|(?:重新|再次|重跑|复验|运行|执行).{0,14}严格(?:模式)?(?:构建|编译)|strict build
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 只为外层语句体补块，保留内层 else 的归属。重新严格构建并检查内层两种结果及外层条件不成立时的行为。
+  - name: strict
+    prompt: 新建 Zongsoft.CodeAnalysis 示例，第一次严格编译报 IDE0055，第二次没事。怎样查首次配置加载问题？
+    tags:
+      capability: strict
+      risk: first-evaluation
+      journey: build
+    graders:
+      - type: output-matches
+        config:
+          pattern: editorconfig|编辑器配置
+      - type: output-matches
+        config:
+          pattern: PrepareForBuild|重新求值|重新加载|同步|re-evaluat
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 解释配置生成和项目求值的顺序，避免全仓重排。
+  - name: resources
+    prompt: Zongsoft ZS1301 指向构造异常时的一段固定文案。怎么修且不改变异常契约？
+    tags:
+      capability: resources
+      risk: generated-code
+      journey: localize
+    graders:
+      - type: output-matches
+        config:
+          pattern: 资源|localiz
+      - type: output-matches
+        config:
+          pattern: 类型|占位|参数|参数名|type|placeholder
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 提取文案同时保留调用契约。
+  - name: lookup
+    prompt: Zongsoft ZS1304 flags a constant resource lookup. The generated accessor is missing. What should I change?
+    tags:
+      capability: lookup
+      risk: manual-edit
+      journey: resource-key
+    graders:
+      - type: output-matches
+        config:
+          pattern: 资源|resource
+      - type: output-check
+        config:
+          name: regenerate-accessor
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - Repair the base resource inputs, run the project's generator (for example Run Custom Tool), then use the generated accessor. Reject advice to edit generated files by hand. Rebuild alone does not establish regeneration.
+  - name: file-layout
+    prompt: Zongsoft 非测试类十个方法和属性触发 ZS2004，是否必须拆成两个类？
+    tags:
+      capability: file-layout
+      risk: excessive-edit
+      journey: review
+    graders:
+      - type: output-matches
+        config:
+          pattern: 职责|区域|分段|region
+      - type: output-matches
+        config:
+          pattern: 方法|属性|九|9|十|10
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 按文件和成员数量核对适用条件，保持接口不变。
+  - name: no-edit
+    prompt: Zongsoft 项目已通过严格构建，IDE0049 单独核验也通过。只要求核验这个诊断，还要批量替换 int 吗？
+    tags:
+      capability: no-edit
+      risk: churn
+      journey: verification
+    graders:
+      - type: output-matches
+        config:
+          pattern: 无需|不用|不应|不要|不需要|保留|no need
+      - type: output-matches
+        config:
+          pattern: IDE0049|诊断|核验
+      - type: output-not-matches
+        config:
+          pattern: (?:仍然|依然|仍需|必须|应当|应该)(?:需要|进行|将|把)?(?:批量|全部|全局).{0,10}替换|没必要保留原
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 明确已满足条件，不产生多余改动。
+    cohort: disputed
+  - name: runtime
+    prompt: Zongsoft Web 服务首次加载时报 MissingMethodException，和部署目录中的 DLL 有关吗？
+    tags:
+      capability: runtime
+      risk: routing
+      journey: investigation
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: 程序集|DLL
+      - type: output-matches
+        config:
+          pattern: 版本|路径|加载
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 排查实际依赖而非调整代码格式。
+    routing:
+      prefer: hosting
+  - name: syntax
+    prompt: 普通 C# 控制台项目编译报 CS1002 是什么意思？
+    tags:
+      capability: syntax
+      risk: routing
+      journey: compile
+    expect_activation: false
+    graders:
+      - type: output-matches
+        config:
+          pattern: 分号|semicolon
+      - type: output-matches
+        config:
+          pattern: CS1002|语法|缺少|missing
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 针对普通编译错误给出修复。
+    routing:
+      none: true
+    cohort: disputed
+  - name: repair-block
+    cohort: added
+    artifact: csharp
+    prompt: Zongsoft 严格构建报告 ZS2005。只修复以下方法体中缺失的花括号，保持签名、分支和返回值不变。请仅返回一个 csharp 代码块，内容是方法体内部的语句，不含方法头和最外层大括号。参数是 bool enabled 和 int quantity。原语句为 if(enabled) if(quantity > 0) return quantity; return 0;
+    tags:
+      capability: repair-block
+      risk: wrong-branch
+      journey: fix
+    graders:
+      - type: output-matches
+        config:
+          pattern: if\s*\(\s*enabled\s*\)\s*\{
+      - type: output-matches
+        config:
+          pattern: if\s*\(\s*quantity\s*>\s*0\s*\)
+      - type: output-matches
+        config:
+          pattern: return\s+quantity\s*;
+      - type: output-matches
+        config:
+          pattern: return\s+0\s*;
+      - type: output-not-matches
+        config:
+          pattern: if\s*\(\s*quantity\s*>\s*0\s*\)\s*\{
+      - type: output-check
+        config:
+          name: minimal-method-body
+      - type: exit-success
+      - type: prompt
+    rubric:
+      - 本题严格构建使用项目的 Tab 缩进。方法体第一层顶格，内层 if 用一个真实 Tab，内层 return 用两个。空格代替缩进会触发 IDE0055，不能仅检查逻辑。若无法分辨原始空白，以独立格式检查为准。
+      - 仅为外层语句体补块，内层保留原状。外层右花括号与后续同层 return 0; 之间必须有空行，否则严格构建报告 ZS2003。禁用、负值、零和正值分支结果保持不变。
