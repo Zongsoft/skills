@@ -426,7 +426,7 @@ test('separate logical key members, physical columns and service projection APIs
 	const list = 'Schema 投影使用字段白名单，独立授权。';
 	assert(accepts('projection', list));
 	assert(accepts('projection', list + 'this.SelectAsync(criteria, "Id,Name", cancellation)'));
-	assert(accepts('projection', list + 'dataAccess.Select<Product>(criteria, "Id,Name")'));
+	assert(accepts('projection', list + 'accessor.Select<Product>(criteria, "Id,Name")'));
 	assert(accepts('projection', list + '假设是自定义服务，service.Select(filter, schema)'));
 	assert(!accepts('projection', list + 'productService.Select(criteria, "Id,Name")'));
 });

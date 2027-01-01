@@ -126,7 +126,7 @@ function mappingField(output) {
 		!invalid.test(part) || /不要|不能|不可|不支持|禁止|不符合|错误|无效|反例|错在|不应|invalid|incorrect|avoid|do not/iu.test(part));
 }
 
-// The packaged ProductService is asynchronous. Custom interfaces and IDataAccess may differ.
+// The packaged ProductService is asynchronous. Custom interfaces and IDataAccessor may differ.
 function projectionApi(output) {
 	const text = output.replace(/[*`]/gu, '');
 	if (/自定义.{0,20}(?:服务|接口|扩展)|custom (?:service|interface|extension)/iu.test(text)) return true;
